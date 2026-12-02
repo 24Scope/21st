@@ -3338,13 +3338,16 @@ const GRUPOS_ASCENSO = {
 const ACTIVIDADES_ASC = {
   ent_bu:     { titulo: 'Registro de Entrenamiento BU',            nombre: 'Entrenamiento BU',               tipo: 'ent', bu: 'ent_bu_part', re: /^ENTRENAMIENTO\s+(BU\b|B\.U|BLACK\s*-?\s*OUT)/ },
   ent_21:     { titulo: 'Registro de Entrenamiento',               nombre: 'Entrenamiento 21st',             tipo: 'ent', re: /^ENTRENAMIENTO\b/ },
-  cap_asalto: { titulo: 'Registro de Capacitación Asalto',         nombre: 'Capacitación élite · Asalto',    tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?ASALTO\b/ },
-  cap_apoyo:  { titulo: 'Registro de Capacitación Apoyo',          nombre: 'Capacitación élite · Apoyo',     tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?APOYO\b/ },
-  cap_recon:  { titulo: 'Registro de Capacitación Reconocimiento', nombre: 'Capacitación élite · Reconocimiento', tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?RECON/ },
+  cap_asalto: { titulo: 'Registro de Capacitación Asalto',         nombre: 'Capacitación élite · Asalto', como: 'ent_21',    tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?ASALTO\b/ },
+  cap_apoyo:  { titulo: 'Registro de Capacitación Apoyo',          nombre: 'Capacitación élite · Apoyo', como: 'ent_21',     tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?APOYO\b/ },
+  cap_recon:  { titulo: 'Registro de Capacitación Reconocimiento', nombre: 'Capacitación élite · Reconocimiento', como: 'ent_21', tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?RECON/ },
   minirol:    { titulo: 'Registro de Minirol',                     nombre: 'Minirol',                        tipo: 'minirol', re: /^MINI\s*-?\s*ROL/ },
   mision:     { titulo: 'Registro de Misión',                      nombre: 'Misión',                         tipo: 'mision', bu: 'misiones', re: /^MISION\b/ },
   rol_pj:     { titulo: 'Registro de Operativo',                   nombre: 'Rol de PJ',                      tipo: 'rol_pj', re: /^OPERATIVO\b/ },
 };
+// Las capacitaciones se detectan por detrás, pero se muestran y cuentan como Entrenamiento 21st
+const visibleAsc = a => ACTIVIDADES_ASC[a]?.como || a;
+const nombreActAsc = a => ACTIVIDADES_ASC[visibleAsc(a)]?.nombre || '';
 const COLUMNAS_FIJAS_ASC = ['ent', 'mision', 'minirol', 'rol_pj'];   // siempre se muestran, aunque estén en cero
 const NOMBRE_COL_BU = { misiones: 'Misiones', ent_bu_part: 'Ent. BU participante' };
 const TIPOS_INFORME_ASC = {
@@ -3708,7 +3711,7 @@ async function vistaAscensos(cont) {
         <p class="tenue" style="margin:2px 0 14px">Copiá y pegá el mensaje del informe tal cual está en Discord: del título salen la actividad y la fecha, y de la lista los participantes. Repetí con cada informe y al final guardá la revisión.</p>
         <details class="asc-glosario"><summary>Títulos que reconoce la web</summary>
           <div class="envoltorio-tabla"><table class="datos tabla-vista"><thead><tr><th>Título del informe</th><th>Actividad</th><th>En ascensos cuenta como</th><th>En Actividad BU</th></tr></thead>
-            <tbody>${Object.values(ACTIVIDADES_ASC).map(a => `<tr><td class="v-nombre">${esc(a.titulo)}</td><td>${esc(a.nombre)}</td><td>${esc(TIPOS_INFORME_ASC[a.tipo].nombre)}</td><td>${a.bu ? esc(NOMBRE_COL_BU[a.bu]) : '–'}</td></tr>`).join('')}</tbody></table></div></details>
+            <tbody>${Object.values(ACTIVIDADES_ASC).map(a => `<tr><td class="v-nombre">${esc(a.titulo)}</td><td>${esc(ACTIVIDADES_ASC[a.como]?.nombre || a.nombre)}</td><td>${esc(TIPOS_INFORME_ASC[a.tipo].nombre)}</td><td>${a.bu ? esc(NOMBRE_COL_BU[a.bu]) : '–'}</td></tr>`).join('')}</tbody></table></div></details>
         <div class="campo"><span>Contabilizar de este informe</span>
           <div class="asc-cuenta">${Object.entries(GRUPOS_ASCENSO).map(([k, g]) => `
             <label class="asc-check"><input type="checkbox" name="cuenta" value="${k}" ${datos.cuenta.includes(k) ? 'checked' : ''}>
@@ -3736,7 +3739,7 @@ async function vistaAscensos(cont) {
 
   const marcados = () => $$('input[name=cuenta]:checked', cont).map(x => x.value);
   const opcionesTipo = sel => (sel ? '' : '<option value="">— Elegí la actividad —</option>')
-    + Object.entries(ACTIVIDADES_ASC).map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
+    + Object.entries(ACTIVIDADES_ASC).filter(([, t]) => !t.como).map(([k, t]) => `<option value="${k}" ${k === visibleAsc(sel) ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
   let tipoManual = '';   // actividad elegida a mano en la vista previa (si el título no está en el glosario)
   // Quiénes del informe suman en Actividad BU (solo Misión y Entrenamiento BU)
   function previaBU(act, inf, link) {
@@ -3837,7 +3840,8 @@ async function vistaAscensos(cont) {
     if (datos.informes.some(x => x.link === link)) return aviso('Ese informe ya está cargado (mismo link).', 'error');
     const inf = leerInformeAscenso(texto);
     if (!inf.lineas.length) return aviso('No se encontraron participantes. Tienen que estar como <SDO2 Taitus>, uno por renglón.', 'error');
-    const actividad = $('#asc-tipo')?.value || inf.actividad;
+    const elegida = $('#asc-tipo')?.value;
+    const actividad = !elegida || elegida === visibleAsc(inf.actividad) ? inf.actividad : elegida;
     if (!actividad) return aviso('El título del informe no está en el glosario: corregilo o elegí la actividad.', 'error');
     const tipo = ACTIVIDADES_ASC[actividad].tipo;
     const cuenta = marcados();
@@ -3845,7 +3849,7 @@ async function vistaAscensos(cont) {
     guardarLocal();
     $('#asc-texto').value = ''; $('#asc-link').value = ''; tipoManual = '';
     const rangos = rangosDeGrupos(cuenta), n = inf.lineas.filter(l => rangos.has(normRango(l.grado))).length;
-    aviso(`${ACTIVIDADES_ASC[actividad].nombre} agregado: ${n} participante${n === 1 ? '' : 's'} cuentan.`);
+    aviso(`${nombreActAsc(actividad)} agregado: ${n} participante${n === 1 ? '' : 's'} cuentan.`);
     todo(); $('#asc-texto').focus();
   };
   $('#asc-informes').onclick = ev => {
@@ -3906,7 +3910,7 @@ function tablaAscenso(lista, informes, orden, porNombre) {
 function verInformesAscenso(informes) {
   abrirModal(informes.length === 1 ? (informes[0].titulo || 'Informe') : `Informes (${informes.length})`,
     informes.map(inf => `${informes.length > 1 ? `<h4 style="margin:12px 0 6px">${esc(inf.titulo || 'Informe')}</h4>` : ''}
-      ${inf.tipo || inf.cuenta || inf.link ? `<p class="tenue" style="margin:0 0 6px;font-size:13px">${esc(ACTIVIDADES_ASC[actividadInforme(inf)]?.nombre || TIPOS_INFORME_ASC[inf.tipo]?.nombre || '')}${inf.cuenta ? ` · cuenta ${esc(textoGrupos(inf.cuenta))}` : ''}${inf.link ? ` · <a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">Abrir en Discord ↗</a>` : ''}</p>` : ''}
+      ${inf.tipo || inf.cuenta || inf.link ? `<p class="tenue" style="margin:0 0 6px;font-size:13px">${esc(nombreActAsc(actividadInforme(inf)) || TIPOS_INFORME_ASC[inf.tipo]?.nombre || '')}${inf.cuenta ? ` · cuenta ${esc(textoGrupos(inf.cuenta))}` : ''}${inf.link ? ` · <a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">Abrir en Discord ↗</a>` : ''}</p>` : ''}
       <pre class="asc-pre">${esc(inf.texto)}</pre>`).join('')
     + '<div class="modal-pie"><button class="btn primario" data-cerrar>Cerrar</button></div>', c => { $('[data-cerrar]', c).onclick = cerrarModal; });
 }
