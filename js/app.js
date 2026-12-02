@@ -656,8 +656,8 @@ async function vistaRegistro(cat, cont) {
       <button class="btn chico" id="btn-bloq-mes">Bloquear ${textoMes}</button>
       <button class="btn chico" id="btn-desbloq-mes">Desbloquear ${textoMes}</button>
       <button class="btn chico" id="btn-csv">Exportar CSV</button>
+      ${cat === 'bu' && (estado.perfil.rango >= 6 || esAdmin()) ? '<button class="btn chico btn-peticiones" id="btn-peticiones">🔔 Peticiones</button>' : ''}
     </div>
-    ${cat === 'bu' ? '<div id="bu-confusos"></div>' : ''}
     ${config.periodo ? '' : `<div class="meses" id="meses">${MESES.map((m, i) => `<button class="mes" data-mes="${i + 1}">${m}</button>`).join('')}</div>`}
     <div class="barra-formula ${config.periodo ? 'sin-meses' : ''}" id="barra-formula"><div class="ref" id="f-ref">—</div><div class="fx">fx</div><div class="val" id="f-val"></div><div class="estado-guardado" id="f-estado"></div></div>
     <div class="hoja-contenedor" id="hoja-cont" tabindex="0"></div>
@@ -797,54 +797,82 @@ async function vistaRegistro(cat, cont) {
   if ($('#btn-nombres')) $('#btn-nombres').onclick = abrirNombres;
   $('#hoja-cont').addEventListener('click', ev => { if (ev.target.closest('[data-abrir-nombres]')) abrirNombres(); });
 
-  /* ---------- Información confusa por revisar (BU): nombres de Ascensos de tropas que no se pudieron identificar */
-  let confusos = [];
-  const COLS_CONFUSO = { misiones: 'Misión', ent_bu_part: 'Participación en entrenamiento BU' };
-  async function cargarConfusos() {
-    if (cat !== 'bu') return;
-    try { confusos = await api.listarPendientesBU(); } catch { confusos = []; }
-    $('#bu-confusos').innerHTML = confusos.length ? `<button class="tarjeta bu-confusos" id="btn-confusos">
-        <span class="bu-confusos-icono">⚠</span>
-        <span><strong>Información confusa por revisar</strong><br><span class="tenue">${confusos.length} participación${confusos.length === 1 ? '' : 'es'} de Ascensos de tropas que no se pudo asignar con seguridad</span></span>
-        <span class="menu-contador">${confusos.length}</span></button>` : '';
-    if ($('#btn-confusos')) $('#btn-confusos').onclick = abrirConfusos;
+  /* ---------- Peticiones (BU): actividades de informes cuyo nombre no coincidió con ningún miembro de la BU.
+     Las ven y resuelven los Comandantes en adelante. */
+  let peticiones = [];
+  const vePeticiones = cat === 'bu' && (estado.perfil.rango >= 6 || esAdmin());
+  async function cargarPeticiones() {
+    if (!vePeticiones) return;
+    try { peticiones = await api.listarPendientesBU(); } catch { peticiones = []; }
+    const b = $('#btn-peticiones', cont); if (!b) return;
+    const n = agruparPeticiones(peticiones).length;
+    b.classList.toggle('con-avisos', n > 0);
+    b.innerHTML = `🔔 Peticiones${n ? ` <span class="menu-contador">${n}</span>` : ''}`;
+    b.title = n ? 'Se intentaron cargar actividades y no se encontró un miembro de la BU válido' : 'No hay peticiones';
   }
-  function abrirConfusos() {
-    const personas = hoja.personas || [];
+  async function abrirPeticiones() {
+    let personas, idsBU;
+    try {
+      const [ps, plantel] = await Promise.all([api.listarPersonas(), api.listarPlantelBU()]);
+      const hoy = new Date();
+      personas = ps.filter(p => p.activo); idsBU = idsBUDelMes(plantel, hoy.getFullYear(), hoy.getMonth() + 1);
+    } catch (e) { return fallo(e); }
     const porId = new Map(personas.map(p => [p.id, p]));
-    const opcionPersona = p => `<option value="${p.id}">${esc(p.grado || '—')} ${esc(p.nombre)}${p.nombre_iconico && p.nombre_iconico !== 'No' ? ` (${esc(p.nombre_iconico)})` : ''}</option>`;
-    const todos = [...personas].filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre));
-    abrirModal('Información confusa por revisar', `<p class="ayuda" style="margin-top:0">Participantes de informes de Ascensos de tropas que parecen ser de la BU pero no se pudieron identificar con seguridad.
-      Elegí a quién corresponde cada uno (suma +1 en ese mes) o descartalo.</p><div id="lista-confusos"></div>`, c => {
+    const enBU = ordenarMiembros(personas.filter(p => idsBU.has(p.id))), fuera = ordenarMiembros(personas.filter(p => !idsBU.has(p.id)));
+    const opcion = (p, sel) => `<option value="${p.id}" ${sel ? 'selected' : ''}>${esc(p.grado || '—')} ${esc(p.nombre)}${p.nombre_iconico && p.nombre_iconico !== 'No' ? ` (${esc(p.nombre_iconico)})` : ''}</option>`;
+    const esTropa = g => GRADOS_TROPA.some(x => normRango(x) === normRango(g));
+    abrirModal('Peticiones de la BU', '<div id="lista-peticiones"></div>', c => {
       const pintarLista = () => {
-        $('#lista-confusos', c).innerHTML = confusos.length ? confusos.map(x => `<div class="confuso" data-id="${x.id}">
-          <div class="confuso-cab"><strong>${esc(x.linea || x.nombre)}</strong>
-            <span class="etiqueta">${esc(COLS_CONFUSO[x.columna] || x.columna)} · ${MESES[x.mes - 1]} ${x.anio}</span></div>
-          <div class="tenue" style="font-size:12.5px">${esc(x.informe || 'Informe')}${x.link ? ` · <a href="${esc(x.link)}" target="_blank" rel="noopener">ver informe</a>` : ''}</div>
-          ${editable ? `<div class="confuso-acciones">
-            <select class="entrada">${x.candidatos.length ? `<optgroup label="Posibles">${x.candidatos.map(id => porId.get(id)).filter(Boolean).map(opcionPersona).join('')}</optgroup>` : ''}
-              <optgroup label="Todos">${todos.map(opcionPersona).join('')}</optgroup></select>
-            <button class="btn chico primario" data-asignar>Asignar</button>
-            <button class="btn chico" data-descartar>Descartar</button></div>` : ''}
-        </div>`).join('') : '<p class="vacio-chico">No queda nada por revisar.</p>';
+        const grupos = agruparPeticiones(peticiones);
+        $('#lista-peticiones', c).innerHTML = !grupos.length ? '<p class="vacio-chico">No hay peticiones.</p>'
+          : `<p class="ayuda" style="margin-top:0">Se intentaron cargar estas actividades y no se encontró un miembro de la BU válido. Asignalas a alguien de la BU, agregá a la persona, o rechazalas.</p>` + grupos.map(g => {
+            const posibles = g.candidatos.map(id => porId.get(id)).filter(p => p && idsBU.has(p.id));
+            const conocidos = fuera.filter(p => planoNombre(p.nombre) === g.k || g.candidatos.includes(p.id));
+            return `<div class="peticion" data-k="${esc(g.k)}">
+              <div class="peticion-cab"><div><strong>${esc(g.grado)} ${esc(g.nombre)}</strong><span class="etiqueta">${esc(textoActBU(g.por))}</span></div>
+                <button class="btn chico peligro" data-pet="rechazar">Rechazar</button></div>
+              <div class="peticion-inf">${g.items.map(x => `${esc(x.informe || 'Informe')} · ${MESES[x.mes - 1]} ${x.anio}${x.link ? ` · <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">ver informe ↗</a>` : ''}`).join('<br>')}</div>
+              <div class="peticion-fila"><span>Asignar a</span><select class="entrada" data-sel="asignar" aria-label="Miembro de la BU">
+                  ${posibles.length ? `<optgroup label="Parecidos">${posibles.map(p => opcion(p)).join('')}</optgroup>` : '<option value="">Elegí un miembro de la BU…</option>'}
+                  <optgroup label="Miembros de la BU">${enBU.map(p => opcion(p)).join('')}</optgroup></select>
+                <button class="btn chico primario" data-pet="asignar">Asignar</button></div>
+              <div class="peticion-fila"><span>Agregar a la BU</span><select class="entrada" data-sel="agregar" aria-label="Persona que entra a la BU">
+                  ${conocidos.length ? `<optgroup label="Mismo nombre">${conocidos.map(p => opcion(p)).join('')}</optgroup>` : ''}
+                  ${esTropa(g.grado) ? `<option value="nueva">Tropa nueva: ${esc(g.grado)} ${esc(g.nombre)}</option>` : conocidos.length ? '' : '<option value="">Elegí a la persona…</option>'}
+                  <optgroup label="Legión y tropas fuera de la BU">${fuera.map(p => opcion(p)).join('')}</optgroup></select>
+                <button class="btn chico" data-pet="agregar">Agregar</button></div></div>`;
+          }).join('');
       };
       pintarLista();
-      $('#lista-confusos', c).onclick = async ev => {
-        const b = ev.target.closest('[data-asignar], [data-descartar]'); if (!b) return;
-        const caja = b.closest('[data-id]'), x = confusos.find(y => y.id === +caja.dataset.id);
-        const mid = b.matches('[data-asignar]') ? +caja.querySelector('select').value : null;
-        b.disabled = true;
+      $('#lista-peticiones', c).onclick = async ev => {
+        const b = ev.target.closest('[data-pet]'); if (!b) return;
+        const caja = b.closest('[data-k]'), g = agruparPeticiones(peticiones).find(x => x.k === caja.dataset.k);
+        let accion = b.dataset.pet, mid = null;
+        if (accion !== 'rechazar') {
+          const v = $(`[data-sel=${accion}]`, caja).value;
+          if (!v) return aviso('Elegí a quién corresponde.', 'error');
+          if (v === 'nueva') accion = 'crear'; else mid = +v;
+        }
+        $$('button', caja).forEach(x => { x.disabled = true; });
         try {
-          await api.resolverPendienteBU(x.id, mid);
-          confusos = confusos.filter(y => y.id !== x.id);
-          aviso(mid ? `Se sumó a ${porId.get(mid)?.nombre || 'esa persona'} (${MESES[x.mes - 1]} ${x.anio}).` : 'Descartado.');
-          pintarLista(); cargarConfusos(); cargar();
-        } catch (e) { fallo(e); b.disabled = false; }
+          const ids = g.items.map(x => x.id);
+          const id = await api.resolverPeticionBU(ids, accion, mid, g.nombre, g.grado);
+          peticiones = peticiones.filter(x => !ids.includes(x.id));
+          const que = textoActBU(g.por), quien = porId.get(mid)?.nombre || g.nombre;
+          aviso(accion === 'rechazar' ? `Petición de ${g.nombre} rechazada.` : accion === 'asignar' ? `${quien}: ${que}.` : `${quien} ahora está en la BU: ${que}.`);
+          if (accion === 'agregar' || accion === 'crear') {   // ya es de la BU: queda disponible para las otras peticiones
+            const p = porId.get(mid) || { id, nombre: g.nombre, grado: g.grado };
+            idsBU.add(p.id); porId.set(p.id, p); enBU.push(p); ordenarMiembros(enBU);
+            const i = fuera.indexOf(p); if (i >= 0) fuera.splice(i, 1);
+          }
+          pintarLista(); cargarPeticiones(); cargar();
+        } catch (e) { fallo(e); $$('button', caja).forEach(x => { x.disabled = false; }); }
       };
     });
   }
-  cargarConfusos();
-  if (cat === 'bu') alSalir(cont, api.suscribir('bu_pendientes', () => cargarConfusos()));
+  if ($('#btn-peticiones', cont)) $('#btn-peticiones', cont).onclick = abrirPeticiones;
+  cargarPeticiones();
+  if (vePeticiones) alSalir(cont, api.suscribir('bu_pendientes', () => cargarPeticiones()));
 
   async function cargar() {
     hoja.clave = claveHoja(config, refActual());
@@ -3323,7 +3351,7 @@ async function vistaNombres(cont) {
   pintarCambios();
 }
 
-/* ============================================================ ASCENSOS DE TROPAS
+/* ============================================================ HERRAMIENTA DE ASCENSOS
    1) Se pega el mensaje de cada informe tal cual. El título ("REGISTRO DE … [LUGAR | FECHA]") dice qué actividad es
       (ver ACTIVIDADES_ASC); de ahí salen también la fecha y, de la lista, los participantes. En cada informe se marca
       qué se contabiliza: Soldados, Cabos o ambos (nunca Sargento en adelante).
@@ -3580,11 +3608,11 @@ function posiblesDuplicados(personas, descartados) {
   return res;
 }
 
-/* ---------- Ascensos de tropas → Actividad BU
+/* ---------- Herramienta de ascensos → Actividad BU
    Al verificar una revisión, cada Registro de Misión suma +1 en "Misiones" y cada Registro de Entrenamiento BU
    suma +1 en "Ent. BU participante" a los participantes que están en la BU (de soldado a mariscal).
    Los nombres se anotan "NombreClon (icónico o Jedi)": se busca por el nombre clon y el paréntesis desempata.
-   Lo que no se puede identificar con seguridad queda como "información confusa" en Actividad BU. */
+   En un Entrenamiento BU, el nombre que no coincide queda como petición en Actividad BU (ver planBU). */
 const esTituloBU = t => /\bBU\b|BLACK\s*-?\s*OUT/i.test(letrasPlanasAsc(t));
 // Fecha de un mensaje de Discord a partir de su link (el id del mensaje lleva la fecha adentro)
 function fechaDeLinkDiscord(link) {
@@ -3599,7 +3627,7 @@ function idsBUDelMes(plantel, anio, mes) {
   const ult = plantel.reduce((u, r) => { const x = r.anio * 100 + r.mes; return x <= k && x > u ? x : u; }, 0);
   return new Set(plantel.filter(r => r.anio * 100 + r.mes === ult).map(r => r.miembro_id));
 }
-// { id } si se identifica a alguien de la BU · { candidatos } si es dudoso · {} si no es de la BU
+// { id } si coincide con un miembro de la BU · si no, { candidatos } con los posibles ({} si no hay). repetido: coincide con varios de la BU.
 // anteriores: cambios de nombre. Un nombre viejo no suma solo: queda para revisar, con esa persona como candidata.
 function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
   const n = planoNombre(l.nombre), alias = planoNombre(l.alias);
@@ -3614,10 +3642,10 @@ function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
     const mismoRango = exactos.filter(p => normRango(p.grado) === normRango(l.grado));
     if (mismoRango.length) exactos = mismoRango;
   }
-  if (exactos.length === 1) return idsBU.has(exactos[0].id) ? { id: exactos[0].id } : {};
+  if (exactos.length === 1) return idsBU.has(exactos[0].id) ? { id: exactos[0].id } : { candidatos: [exactos[0].id] };
   if (exactos.length > 1) {
     const enBU = exactos.filter(p => idsBU.has(p.id));
-    return enBU.length === 1 ? { id: enBU[0].id } : enBU.length ? { candidatos: enBU.map(p => p.id) } : {};
+    return enBU.length === 1 ? { id: enBU[0].id } : { candidatos: (enBU.length ? enBU : exactos).map(p => p.id), repetido: enBU.length > 1 };
   }
   const viejos = [...new Set(anteriores.filter(x => planoNombre(x.anterior) === n && idsBU.has(x.persona_id)).map(x => x.persona_id))];
   if (viejos.length) return { candidatos: viejos };
@@ -3629,29 +3657,79 @@ function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
   });
   return parecidos.length ? { candidatos: parecidos.map(p => p.id) } : {};
 }
-// Calcula y guarda lo que una revisión verificada suma en la BU. Devuelve { sumados, dudosos, texto }.
-async function aplicarBUAscenso(rev) {
-  const [personas, plantel, anteriores] = await Promise.all([api.listarPersonas(), api.listarPlantelBU(), api.listarCambiosNombre().catch(() => [])]);
+// Qué suma y qué queda como petición en la BU según los informes de una revisión (Misión y Entrenamiento BU).
+//  * Misión: solo suma a quien coincide con un miembro de la BU; el resto se ignora.
+//  * Entrenamiento BU: participa solo gente de la BU, así que el que no coincide queda como petición.
+function planBU(informes, { personas, plantel, anteriores }, porDefecto) {
   const efectos = [], pendientes = [];
-  for (const inf of rev.informes || []) {
+  let informesBU = 0;
+  for (const inf of informes || []) {
     const leido = leerInformeAscenso(inf.texto);
     const columna = ACTIVIDADES_ASC[actividadInforme(inf)]?.bu;
     if (!columna) continue;
-    const fecha = fechaInforme(inf, new Date(rev.creado_en || Date.now()));
+    informesBU++;
+    const fecha = fechaInforme(inf, porDefecto);
     const anio = fecha.getFullYear(), mes = fecha.getMonth() + 1;
-    const idsBU = idsBUDelMes(plantel, anio, mes), usados = new Set();
+    const idsBU = idsBUDelMes(plantel, anio, mes), usados = new Set(), pedidos = new Set();
     for (const l of leido.lineas) {
       const r = identificarPersonaBU(l, personas, idsBU, anteriores);
-      if (r.id) { if (!usados.has(r.id)) { usados.add(r.id); efectos.push({ miembro_id: r.id, anio, mes, columna }); } }
-      else if (r.candidatos) pendientes.push({ informe: inf.titulo || leido.titulo || '', link: inf.link || '', columna, anio, mes,
-        linea: `${l.grado} ${l.nombre}${l.alias ? ` (${l.alias})` : ''}`, nombre: l.nombre, grado: l.grado, alias: l.alias || '', candidatos: r.candidatos });
+      if (r.id) { if (!usados.has(r.id)) { usados.add(r.id); efectos.push({ miembro_id: r.id, anio, mes, columna }); } continue; }
+      if (columna === 'misiones' && !r.repetido) continue;
+      const k = planoNombre(l.nombre);
+      if (pedidos.has(k)) continue;
+      pedidos.add(k);
+      pendientes.push({ informe: inf.titulo || leido.titulo || '', link: inf.link || '', columna, anio, mes,
+        linea: `${l.grado} ${l.nombre}${l.alias ? ` (${l.alias})` : ''}`, nombre: l.nombre, grado: l.grado, alias: l.alias || '', candidatos: r.candidatos || [] });
     }
   }
+  return { efectos, pendientes, informesBU };
+}
+const datosBU = async () => {
+  const [personas, plantel, anteriores] = await Promise.all([api.listarPersonas(), api.listarPlantelBU(), api.listarCambiosNombre().catch(() => [])]);
+  return { personas, plantel, anteriores };
+};
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+// "2 misiones · 1 entrenamiento BU" a partir de { misiones, ent_bu_part }
+const textoActBU = por => [por.misiones && plural(por.misiones, 'misión', 'misiones'), por.ent_bu_part && plural(por.ent_bu_part, 'entrenamiento BU', 'entrenamientos BU')].filter(Boolean).join(' · ');
+// Agrupa por nombre las peticiones: [{ nombre, grado, items, por: { misiones, ent_bu_part }, candidatos }]
+function agruparPeticiones(lista) {
+  const g = new Map();
+  for (const x of lista) {
+    const k = planoNombre(x.nombre);
+    if (!g.has(k)) g.set(k, { k, nombre: x.nombre, grado: x.grado, items: [], por: {}, candidatos: [] });
+    const p = g.get(k);
+    p.grado = x.grado || p.grado; p.items.push(x); p.por[x.columna] = (p.por[x.columna] || 0) + 1;
+    for (const id of x.candidatos || []) if (!p.candidatos.includes(id)) p.candidatos.push(id);
+  }
+  return [...g.values()];
+}
+// Recuadro "Actividad BU" de una revisión: qué suma (o sumó) cada miembro y qué nombres quedan como petición
+function recuadroBU(efectos, pendientes, personas, verificada) {
+  if (!efectos.length && !pendientes.length && verificada) return '';
+  const porId = new Map(personas.map(p => [p.id, p])), g = new Map();
+  for (const e of efectos) { if (!g.has(e.miembro_id)) g.set(e.miembro_id, {}); const x = g.get(e.miembro_id); x[e.columna] = (x[e.columna] || 0) + 1; }
+  const filas = [...g].map(([id, por]) => ({ p: porId.get(id) || { grado: '—', nombre: 'Desconocido' }, por })).sort((a, b) => compararRango(a.p, b.p));
+  const n = v => `<td class="num ${v ? '' : 'cero'}">${v || '–'}</td>`;
+  const pets = agruparPeticiones(pendientes);
+  return `<section class="tarjeta asc-bu"><h3>Actividad BU</h3>
+    <p class="tenue">${verificada ? 'Lo que esta revisión sumó en la BU.' : 'Al verificar, estas actividades se suman en la BU a todos los participantes que figuran en ella, de cualquier rango. Es aparte del recuento de ascensos.'}</p>
+    ${filas.length ? `<div class="envoltorio-tabla"><table class="datos tabla-vista"><thead><tr><th>Rango</th><th data-ancho-min="150" data-sin-cortar>Miembro de la BU</th><th class="num">Misiones</th><th class="num">Ent. BU participante</th></tr></thead>
+      <tbody>${filas.map(({ p, por }) => `<tr><td class="tenue">${esc(p.grado || '—')}</td><td class="v-nombre">${esc(p.nombre)}</td>${n(por.misiones)}${n(por.ent_bu_part)}</tr>`).join('')}</tbody></table></div>`
+      : '<div class="vacio-chico">Ningún participante coincide con un miembro de la BU.</div>'}
+    ${pets.length ? `<div class="asc-bu-pet"><strong>No coinciden con nadie de la BU (${pets.length})</strong>
+      <span class="tenue">Al verificar quedan como petición en Actividad BU, para que un Comandante los asigne, los agregue o los rechace.</span>
+      <div class="asc-bu-chips">${pets.map(p => `<span><b>${esc(p.grado)} ${esc(p.nombre)}</b> ${esc(textoActBU(p.por))}</span>`).join('')}</div></div>` : ''}
+  </section>`;
+}
+// Calcula y guarda lo que una revisión verificada suma en la BU. Devuelve { sumados, texto }.
+async function aplicarBUAscenso(rev) {
+  const { efectos, pendientes } = planBU(rev.informes, await datosBU(), new Date(rev.creado_en || Date.now()));
   const sumados = await api.aplicarBURevision(rev.id, efectos, pendientes);
-  const texto = (sumados || pendientes.length)
-    ? `Actividad BU: se sumaron ${sumados} dato${sumados === 1 ? '' : 's'}` + (pendientes.length ? ` y quedaron ${pendientes.length} para revisar.` : '.')
+  const nPet = agruparPeticiones(pendientes).length;
+  const texto = (sumados || nPet)
+    ? `Actividad BU: ${plural(sumados, 'actividad sumada', 'actividades sumadas')}` + (nPet ? ` y ${plural(nPet, 'nombre quedó', 'nombres quedaron')} como petición.` : '.')
     : '';
-  return { sumados, dudosos: pendientes.length, texto };
+  return { sumados, texto };
 }
 
 async function vistaAscensos(cont) {
@@ -3749,10 +3827,11 @@ async function vistaAscensos(cont) {
     const suman = new Map(), dudosos = [];
     for (const l of inf.lineas) {
       const r = identificarPersonaBU(l, miembros, ids, anteriores);
-      if (r.id) suman.set(r.id, miembros.find(m => m.id === r.id)?.nombre || l.nombre); else if (r.candidatos) dudosos.push(l.nombre);
+      if (r.id) suman.set(r.id, miembros.find(m => m.id === r.id)?.nombre || l.nombre);
+      else if (col !== 'misiones' || r.repetido) dudosos.push(l.nombre);
     }
     return `<div><span class="dato-etiqueta">Actividad BU</span> ${esc(NOMBRE_COL_BU[col])}, ${MESES[f.getMonth()]} ${f.getFullYear()}: <strong>${suman.size}</strong> suman al verificar${suman.size ? ` <span class="tenue">(${esc([...suman.values()].join(', '))})</span>` : ''}${
-      dudosos.length ? ` · <span class="asc-error">${dudosos.length} para revisar: ${esc(dudosos.join(', '))}</span>` : ''}</div>`;
+      dudosos.length ? ` · <span class="asc-error">${dudosos.length} como petición: ${esc(dudosos.join(', '))}</span>` : ''}</div>`;
   }
   function previa() {
     const t = $('#asc-texto').value;
@@ -3921,6 +4000,11 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
   if (!rev) { cont.innerHTML = '<div class="vacio">Esa revisión no existe o fue borrada. <br><br><a class="btn" href="#/ascensos?ver=pendientes">Volver</a></div>'; return; }
   let personas = JSON.parse(JSON.stringify(rev.resultado || [])).map(normalizarPersonaAsc);
   let cambios = false, orden = { id: 'actividades', dir: -1 }, otroGuardo = false;
+  // Lo que suma en la BU (sin verificar: lo que va a sumar; verificada: lo que ya sumó)
+  const dBU = await datosBU().catch(() => ({ personas: [], plantel: [], anteriores: [] }));
+  if (!cont.isConnected) return;
+  const planDeBU = rev.efectos_bu != null ? { efectos: rev.efectos_bu, pendientes: [], informesBU: 1 } : planBU(rev.informes, dBU, new Date(rev.creado_en || Date.now()));
+  const seccionBU = () => planDeBU.informesBU ? recuadroBU(planDeBU.efectos, planDeBU.pendientes, dBU.personas, rev.efectos_bu != null) : '';
   const descartados = new Set(), seleccion = new Set();
   const borrador = rev.estado === 'borrador';
   const puedeBorrar = esAdmin() || (borrador && rev.creado_por === estado.perfil.id);
@@ -3955,8 +4039,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
           ${rev.efectos_bu == null ? '<button class="btn" id="asc-sumar-bu" title="Suma las misiones y entrenamientos BU de esta revisión en Actividad BU">Sumar a Actividad BU</button>' : ''}
           ${esAdmin() ? '<button class="btn" id="asc-desverificar">Volver a sin verificar</button>' : ''}
           ${puedeBorrar ? '<button class="btn peligro" id="asc-borrar">Borrar revisión</button>' : ''}
-        </div><p class="ayuda">Lista para sacarle una captura y mandarla por Discord.${rev.efectos_bu != null
-          ? ` Ya sumó ${rev.efectos_bu.length} dato${rev.efectos_bu.length === 1 ? '' : 's'} en <a href="#/bu">Actividad BU</a>.` : ''}</p>`;
+        </div><p class="ayuda">Lista para sacarle una captura y mandarla por Discord.</p>${seccionBU()}`;
       eventosComunes();
       const sb = $('#asc-sumar-bu');
       if (sb) sb.onclick = async () => {
@@ -4019,6 +4102,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
         }).join('')}</tbody></table></div>
         <p class="ayuda">✓ = el nombre coincide con alguien de Miembros de la legión · ? = no coincide (puede estar mal escrito). En rojo: nombre repetido, juntalo o corregilo antes de verificar. El total es la suma de las actividades.</p>
       </section>
+      ${seccionBU()}
       <div class="asc-acciones">${puedeBorrar ? '<button class="btn peligro" id="asc-borrar">Borrar revisión</button>' : ''}</div>`;
     eventosComunes();
     eventosEdicion();
@@ -4137,7 +4221,8 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
     if (verificar) {
       const dups = posiblesDuplicados(personas, descartados).length;
       if (!await confirmar('Verificar y guardar', `Se guarda la revisión con ${personas.length} personas y queda verificada en el historial. Después ya no se puede modificar.`
-        + (dups ? ` Todavía hay ${dups} posible${dups === 1 ? '' : 's'} duplicado${dups === 1 ? '' : 's'} sin revisar.` : ''), 'Verificar')) return;
+        + (dups ? ` Todavía hay ${dups} posible${dups === 1 ? '' : 's'} duplicado${dups === 1 ? '' : 's'} sin revisar.` : '')
+        + (planDeBU.efectos.length || planDeBU.pendientes.length ? ` En Actividad BU se suman ${plural(planDeBU.efectos.length, 'actividad', 'actividades')}${planDeBU.pendientes.length ? ` y ${plural(agruparPeticiones(planDeBU.pendientes).length, 'nombre queda', 'nombres quedan')} como petición` : ''}.` : ''), 'Verificar')) return;
     }
     try {
       rev = await api.guardarRevisionAscenso(rev.id, { resultado: personas, ...(verificar ? { estado: 'verificada' } : {}) }, rev.actualizado_en);

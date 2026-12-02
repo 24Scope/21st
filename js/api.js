@@ -65,7 +65,7 @@ function crearApiSupabase() {
     async guardarAjuste(clave, valor) { ok(await sb.from('ajustes').update({ valor }).eq('clave', clave)); },
 
     async listarMiembros() { return ok(await sb.from('miembros').select('*').order('nombre')); },
-    // Soldados y cabos (no son de la Legión): solo para planillas como Actividad BU y Ascensos de tropas
+    // Soldados y cabos (no son de la Legión): solo para planillas como Actividad BU y Herramienta de ascensos
     async listarTropas() { return ok(await sb.from('tropas').select('*').order('nombre')); },
     // Legión + tropas (para planillas e historiales). Comparten numeración de ids.
     async listarPersonas() {
@@ -191,7 +191,7 @@ function crearApiSupabase() {
     async crearInactividad(x) { return ok(await sb.from('inactividades').insert(x).select().single()); },
     async cancelarInactividad(id) { return ok(await sb.from('inactividades').update({ cancelada: true }).eq('id', id).select().single()); },
     async borrarInactividad(id) { ok(await sb.from('inactividades').delete().eq('id', id)); },
-    // ---- Ascensos de tropas
+    // ---- Herramienta de ascensos
     async listarRevisionesAscenso() { return ok(await sb.from('ascensos_revisiones').select('*').order('creado_en', { ascending: false })); },
     async obtenerRevisionAscenso(id) { return ok(await sb.from('ascensos_revisiones').select('*').eq('id', id).maybeSingle()); },
     async crearRevisionAscenso(r) { return ok(await sb.from('ascensos_revisiones').insert(r).select().single()); },
@@ -207,7 +207,10 @@ function crearApiSupabase() {
       return ok(await sb.rpc('aplicar_bu_revision', { p_revision: id, p_efectos: efectos, p_pendientes: pendientes }));
     },
     async listarPendientesBU() { return ok(await sb.from('bu_pendientes').select('*').eq('estado', 'pendiente').order('creado_en')); },
-    async resolverPendienteBU(id, miembroId) { ok(await sb.rpc('resolver_pendiente_bu', { p_id: id, p_miembro: miembroId || null })); },
+    // accion: 'asignar' | 'agregar' (miembroId) · 'crear' (nombre, grado) · 'rechazar'. Devuelve el id de la persona.
+    async resolverPeticionBU(ids, accion, miembroId, nombre, grado) {
+      return ok(await sb.rpc('resolver_peticion_bu', { p_ids: ids, p_accion: accion, p_miembro: miembroId || null, p_nombre: nombre || '', p_grado: grado || '' }));
+    },
     // ---- Reporte de bugs (tablas foro_*): lo leen y escriben todas las cuentas aprobadas
     async listarTemasForo() {
       const filas = ok(await sb.from('foro_temas').select('*, foro_comentarios(count)'));
@@ -496,9 +499,13 @@ function crearApiDemo() {
       escribir(db); return x;
     },
     async borrarRevisionAscenso(rid) { const db = leer(); db.ascensos = (db.ascensos || []).filter(x => x.id !== rid); escribir(db); },
-    async aplicarBURevision() { return 0; },
+    async aplicarBURevision(rid, efectos, pendientes) {
+      const db = leer(); db.ascensos.find(x => x.id === rid).efectos_bu = efectos;
+      db.buPendientes = [...(db.buPendientes || []), ...pendientes.map(p => ({ ...p, id: id(db), revision_id: rid }))];
+      escribir(db); return efectos.length;
+    },
     async listarPendientesBU() { return leer().buPendientes || []; },
-    async resolverPendienteBU(pid) { const db = leer(); db.buPendientes = (db.buPendientes || []).filter(x => x.id !== pid); escribir(db); },
+    async resolverPeticionBU(ids, accion, mid) { const db = leer(); db.buPendientes = (db.buPendientes || []).filter(x => !ids.includes(x.id)); escribir(db); return mid || -1; },
     async listarTemasForo() {
       const db = leer();
       return (db.foroTemas || []).map(t => ({ ...t, n_comentarios: (db.foroComentarios || []).filter(c => c.tema_id === t.id).length }));
