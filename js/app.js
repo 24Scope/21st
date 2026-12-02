@@ -2110,29 +2110,34 @@ async function vistaActividad(cont) {
       grado: `<select class="entrada" data-c="grado" aria-label="Rango"><option value="">Rango</option>${RANGOS_LEGION.map(g => `<option>${esc(g)}</option>`).join('')}</select>`,
       nombre: '<input class="entrada" data-c="nombre" maxlength="60" placeholder="Nombre" autocomplete="off" aria-label="Nombre">',
       discord: '<input class="entrada" data-c="discord" maxlength="60" placeholder="Discord (opcional)" autocomplete="off" aria-label="Discord">',
+      discordObl: '<input class="entrada" data-c="discord" maxlength="60" placeholder="Discord" autocomplete="off" aria-label="Discord">',
+      sdo: '<span class="try-fijo" title="En la Try 21st el rango es siempre Soldado">SDO</span>',
     };
+    // Try 21st: el rango es siempre SDO y el Discord es obligatorio. Especialización: nombre y Discord opcional. BU: rango y nombre
+    const HTML_TRY = { t21: ['sdo', 'nombre', 'discordObl'], esp: ['nombre', 'discord'], bu: ['grado', 'nombre'] };
     let modoTry = '', resTry = {}, proximoUid = 1;
     const uidFila = {};                 // la persona que se está escribiendo ya tiene su identidad: al tocar + conserva su informe y su link
-    const camposTry = () => modoTry === 'ind' ? ['grado', 'nombre', 'discord'] : ['grado', 'nombre'];
+    const camposTry = () => modoTry === 'bu' ? ['grado', 'nombre'] : ['nombre', 'discord'];
     const filaTry = k => $(`[data-lista="${k}"] .try-fila`, f);
-    const leerFila = k => { const o = { uid: uidFila[k] }; camposTry().forEach(c => { o[c] = $(`[data-c="${c}"]`, filaTry(k)).value.replace(/`/g, '').replace(/\s+/g, ' ').trim(); }); return o; };
+    const leerFila = k => { const o = { uid: uidFila[k] }; camposTry().forEach(c => { o[c] = $(`[data-c="${c}"]`, filaTry(k)).value.replace(/`/g, '').replace(/\s+/g, ' ').trim(); });
+      if (modoTry === 't21') o.grado = 'SDO'; return o; };
     // Lo agregado más lo que quedó escrito sin tocar el +
     const listaTry = k => { if (!resTry[k]) return []; const o = leerFila(k); return camposTry().some(c => o[c]) ? [...resTry[k], o] : [...resTry[k]]; };
     const todosTry = () => [...listaTry('pasaron').map(x => ({ ...x, lista: 'pasaron' })), ...listaTry('no_pasaron').map(x => ({ ...x, lista: 'no_pasaron' }))];
-    const limpio = x => ({ grado: x.grado, nombre: x.nombre, ...(x.discord ? { discord: x.discord } : {}) });
+    const limpio = x => ({ ...(x.grado ? { grado: x.grado } : {}), nombre: x.nombre, ...(x.discord ? { discord: x.discord } : {}) });
     function pintarTry() {
-      const modo = individual() ? 'ind' : esTryBU() ? 'bu' : '';
+      const modo = f.tipo.value === 'try_21' ? 't21' : esTryEsp() ? 'esp' : esTryBU() ? 'bu' : '';
       $('#campo-try').hidden = !modo;
       if (modo === modoTry) return;
       modoTry = modo; resTry = {};
       $('#try-cols').innerHTML = !modo ? '' : [['pasaron', 'Ingresaron'], ['no_pasaron', 'No ingresaron']].map(([k, t]) => { resTry[k] = []; uidFila[k] = 'p' + proximoUid++;
         return `<div class="try-lista ${k}" data-lista="${k}"><div class="try-cab"><i></i>${t}</div><div class="try-chips" hidden></div>
-          <div class="try-fila ${modo}">${camposTry().map(x => CAMPO_TRY[x]).join('')}<button type="button" class="btn chico" data-mas aria-label="Agregar" title="Agregar">+</button></div></div>`; }).join('');
+          <div class="try-fila ${modo}">${HTML_TRY[modo].map(x => CAMPO_TRY[x]).join('')}<button type="button" class="btn chico" data-mas aria-label="Agregar" title="Agregar">+</button></div></div>`; }).join('');
     }
     function pintarChipsTry(k) {
       const c = $(`[data-lista="${k}"] .try-chips`, f);
       c.hidden = !resTry[k].length;
-      c.innerHTML = resTry[k].map((x, i) => `<span class="chip-acomp"><strong>${esc(x.grado)}</strong> ${esc(x.nombre)}${x.discord ? ` <small>${esc(x.discord)}</small>` : ''}<button type="button" data-quitar-try="${i}" aria-label="Quitar a ${esc(x.nombre)}">×</button></span>`).join('');
+      c.innerHTML = resTry[k].map((x, i) => `<span class="chip-acomp">${x.grado ? `<strong>${esc(x.grado)}</strong> ` : ''}${esc(x.nombre)}${x.discord ? ` <small>${esc(x.discord)}</small>` : ''}<button type="button" data-quitar-try="${i}" aria-label="Quitar a ${esc(x.nombre)}">×</button></span>`).join('');
     }
     function agregarTry(k) {
       const o = leerFila(k), error = errorPersona(o) || (repetido(todosTry()) ? `${o.nombre} ya está en la lista.` : '');
@@ -2152,13 +2157,14 @@ async function vistaActividad(cont) {
     };
     function errorPersona(o) {
       if (!planoNombre(o.nombre)) return 'Falta un nombre en el resultado de la try.';
-      return o.grado ? '' : `Falta el rango de ${o.nombre} en el resultado de la try.`;
+      if (modoTry === 'bu' && !o.grado) return `Falta el rango de ${o.nombre} en el resultado de la try.`;
+      return modoTry === 't21' && !o.discord ? `Falta el Discord de ${o.nombre}.` : '';
     }
     const repetido = todos => todos.find((x, i) => planoNombre(x.nombre) && todos.findIndex(y => planoNombre(y.nombre) === planoNombre(x.nombre)) !== i);
     // Qué está mal en el resultado ('' si está bien). En la Try BU puede no haber nadie en ninguna de las dos listas
     function errorTry() {
       const todos = todosTry();
-      if (!todos.length) return individual() ? 'Poné quién ingresó o quién no (rango y nombre).' : '';
+      if (!todos.length) return individual() ? `Poné quién ingresó o quién no (${modoTry === 't21' ? 'nombre y Discord' : 'nombre'}).` : '';
       const mal = todos.map(errorPersona).find(Boolean), rep = repetido(todos);
       return mal || (rep ? `${rep.nombre} está repetido en el resultado de la try.` : '');
     }
@@ -2180,7 +2186,7 @@ async function vistaActividad(cont) {
           `- **Ayudantes:** ${ayudantes.length ? ayudantes.map(id => porId.get(id).nombre).join(', ') : 'Ninguno'}`,
           `- **Staff:** \`${staff}\``, ...gente('pasaron', 'Ingresaron'), ...gente('no_pasaron', 'No ingresaron')].join('\n');
       }
-      const quien = `> ${p.grado} ${p.nombre}${p.discord ? `  \`(DS: ${p.discord} )\`` : ''}`, entro = p.lista === 'pasaron';
+      const quien = `> ${p.grado ? p.grado + ' ' : ''}${p.nombre}${p.discord ? `  \`(DS: ${p.discord} )\`` : ''}`, entro = p.lista === 'pasaron';
       const quienes = [entro ? '- **Ingresaron**:' : '- **No Ingresaron**:', quien];
       return [esTryEsp() ? `**「Legión: 21st」(${SIGLA_ESP[f.especializacion.value]}) **  ` : '**「Legión: 21st」**', linea, `**__Dia y Fecha:__ ** ${dia}`, linea,
         `**( Staff ):** ${staff}`, linea, ...quienes, linea, `_**Observación o Aclaración:**_ ${f.notas.value.trim() || 'Ninguna'}`].join('\n');
@@ -2201,7 +2207,7 @@ async function vistaActividad(cont) {
       items.forEach((x, i) => {
         const r = $(`[data-uid="${x.uid}"]`, c), b = $('[data-generar]', r), l = $('[data-link]', r), q = $('.link-quien', r);
         $('[data-canal]', r).hidden = !listos[i];
-        q.hidden = items.length < 2; q.textContent = items.length < 2 ? '' : `${x.grado} ${x.nombre}`;
+        q.hidden = items.length < 2; q.textContent = items.length < 2 ? '' : `${x.grado || ''} ${x.nombre}`.trim();
         b.disabled = !!falta; b.textContent = listos[i] ? 'Copiar de nuevo' : 'Generar informe'; b.classList.toggle('primario', !falta && !listos[i]);
         l.readOnly = t && !listos[i]; l.classList.toggle('bloqueado', l.readOnly);
         l.placeholder = l.readOnly ? 'Primero generá el informe' : 'https://discord.com/channels/…';
