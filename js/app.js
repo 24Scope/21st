@@ -2164,6 +2164,7 @@ async function vistaActividad(cont) {
     }
 
     /* Informes de las trys: la web los arma y los copia; recién ahí se habilita el link de cada uno */
+    const CANAL_INFORMES = 'https://discord.com/channels/656914030073610282/657356592894705695';
     const estadoInf = new Map();        // uid → { informe: el último que se copió, link }
     const inf = uid => { if (!estadoInf.has(uid)) estadoInf.set(uid, { informe: '', link: '' }); return estadoInf.get(uid); };
     const itemsInforme = () => { const p = individual() ? todosTry() : []; return p.length ? p : [{ uid: 'u' }]; };
@@ -2173,15 +2174,14 @@ async function vistaActividad(cont) {
       const staff = f.staff.value.replace(/`/g, '').replace(/\s+/g, ' ').trim();
       if (esTryBU()) {
         const arroba = id => { const x = porId.get(id); return x.discord_id ? '@' + x.discord_id.replace(/^@+/, '') : x.nombre; };
-        const gente = k => listaTry(k).map(x => `> > ${x.grado} ${x.nombre}`);
+        const gente = (k, t) => { const l = listaTry(k); return l.length ? ['', `> **${t}**`, ...l.map(x => `> > ${x.grado} ${x.nombre}`)] : []; };
         return ['**__「Legión: 21st - Tryout de Blackout Unit (BU)」__**', `- **Dia y Fecha:** ${dia}`,
           `- **Realizadores:** ${[yo.id, ...elegidos()].map(arroba).join(' ')}`,
           `- **Ayudantes:** ${ayudantes.length ? ayudantes.map(id => porId.get(id).nombre).join(', ') : 'Ninguno'}`,
-          `- **Staff:** \`${staff}\``, '', '> **Ingresaron**', ...gente('pasaron'), '', '> **No ingresaron**', ...gente('no_pasaron')].join('\n');
+          `- **Staff:** \`${staff}\``, ...gente('pasaron', 'Ingresaron'), ...gente('no_pasaron', 'No ingresaron')].join('\n');
       }
       const quien = `> ${p.grado} ${p.nombre}${p.discord ? `  \`(DS: ${p.discord} )\`` : ''}`, entro = p.lista === 'pasaron';
-      const quienes = esTryEsp() ? [entro ? '- **Ingresaron**:' : '- **No Ingresaron**:', quien]
-        : ['- **Ingresaron**:', ...(entro ? [quien] : []), '- **No Ingresaron**:', ...(entro ? [] : [quien])];
+      const quienes = [entro ? '- **Ingresaron**:' : '- **No Ingresaron**:', quien];
       return [esTryEsp() ? `**「Legión: 21st」(${SIGLA_ESP[f.especializacion.value]}) **  ` : '**「Legión: 21st」**', linea, `**__Dia y Fecha:__ ** ${dia}`, linea,
         `**( Staff ):** ${staff}`, linea, ...quienes, linea, `_**Observación o Aclaración:**_ ${f.notas.value.trim() || 'Ninguna'}`].join('\n');
     }
@@ -2194,11 +2194,13 @@ async function vistaActividad(cont) {
         firmaLinks = firma;
         c.innerHTML = items.map(x => `<div class="link-informe" data-uid="${x.uid}"><span class="link-quien" hidden></span>
           <input type="url" data-link required class="mono" aria-label="Link del informe en Discord" value="${esc(inf(x.uid).link)}">
-          <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button></div>`).join('');
+          <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button>
+          <a class="btn primario" data-canal href="${CANAL_INFORMES}" target="_blank" rel="noopener" hidden>Ir al canal de Discord</a></div>`).join('');
       }
       const listos = items.map(x => t && informeAlDia(x));
       items.forEach((x, i) => {
         const r = $(`[data-uid="${x.uid}"]`, c), b = $('[data-generar]', r), l = $('[data-link]', r), q = $('.link-quien', r);
+        $('[data-canal]', r).hidden = !listos[i];
         q.hidden = items.length < 2; q.textContent = items.length < 2 ? '' : `${x.grado} ${x.nombre}`;
         b.disabled = !!falta; b.textContent = listos[i] ? 'Copiar de nuevo' : 'Generar informe'; b.classList.toggle('primario', !falta && !listos[i]);
         l.readOnly = t && !listos[i]; l.classList.toggle('bloqueado', l.readOnly);
@@ -2215,7 +2217,7 @@ async function vistaActividad(cont) {
     $('#links-informe').onclick = async ev => {
       const b = ev.target.closest('[data-generar]'); if (!b) return;
       const x = itemsInforme().find(y => y.uid === b.closest('[data-uid]').dataset.uid), txt = inf(x.uid).informe = textoInforme(x), ta = $('#texto-informe');
-      try { await navigator.clipboard.writeText(txt); aviso(`Informe${x.nombre ? ` de ${x.nombre}` : ''} copiado. Pegalo en Discord.`); ta.hidden = true; pintarInforme(); }
+      try { await navigator.clipboard.writeText(txt); aviso(`Informe${x.nombre ? ` de ${x.nombre}` : ''} copiado. Tocá "Ir al canal de Discord" y pegalo con Ctrl+V.`); ta.hidden = true; pintarInforme(); }
       catch { pintarInforme(); ta.value = txt; ta.hidden = false; ta.select(); $('#nota-informe').textContent = 'No se pudo copiar solo: copialo de acá, pegalo en Discord y poné arriba el enlace del mensaje.'; }
     };
     $('#links-informe').oninput = ev => { const l = ev.target.closest('[data-link]'); if (l) inf(l.closest('[data-uid]').dataset.uid).link = l.value.trim(); };
