@@ -390,7 +390,7 @@ a.sub:hover { color: var(--acento); text-decoration: underline; }
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; margin: 0 0 10px; }
 
 /* ------------------------------------------------------------ registrar actividad */
-/* Registrar actividad / Informar inactividad: formulario y lo propio al lado; lo de toda la legión plegado abajo */
+/* Registrar actividad / Informar inactividad: formulario y lo propio al lado */
 .formu-pagina { max-width: 1120px; margin: 24px auto 0; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .formu-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
 .formu-cols.sola { grid-template-columns: minmax(0, 720px); justify-content: center; }
@@ -416,15 +416,6 @@ a.sub:hover { color: var(--acento); text-decoration: underline; }
 .mia-pie { display: flex; align-items: center; gap: 10px; font-size: 12.5px; min-height: 26px; flex-wrap: wrap; }
 .mia-pie .btn { margin-left: auto; }
 .mia-tiempo { color: var(--aviso, #eab308); }
-.formu-desplegable { padding: 0; }
-.formu-desplegable > summary { display: flex; align-items: baseline; gap: 12px; padding: 15px 20px; cursor: pointer; list-style: none; border-radius: inherit; }
-.formu-desplegable > summary::-webkit-details-marker { display: none; }
-.formu-desplegable > summary::after { content: '▾'; margin-left: auto; color: var(--texto-2); transition: transform .15s; }
-.formu-desplegable[open] > summary::after { transform: rotate(180deg); }
-.formu-desplegable > summary:hover strong { color: var(--acento-texto); }
-.formu-desplegable > summary .tenue { font-size: 13px; }
-.formu-desplegable > .herramientas, .formu-desplegable > .envoltorio-tabla { margin-left: 20px; margin-right: 20px; }
-.formu-desplegable > .envoltorio-tabla { max-width: calc(100% - 40px); margin-bottom: 20px; }
 @media (max-width: 1100px) { .formu-cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .formu-pagina { margin-top: 0; } .formu-tarjeta { padding: 18px 16px; } .tipos-act { grid-template-columns: 1fr 1fr; } }
 /* Ascensos de tropas */
