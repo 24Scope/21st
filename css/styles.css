@@ -1095,9 +1095,25 @@ body.ordenando .barra-superior::after { width: 100%; }
 .asc-glosario summary { cursor: pointer; color: var(--acento-texto); }
 .asc-glosario .envoltorio-tabla { margin-top: 8px; max-width: 100%; overflow-x: auto; }
 /* Cambios de nombre */
-.nom-layout { display: grid; grid-template-columns: minmax(0, 620px) 340px; gap: 18px; align-items: start; }
-.nom-cambiar h3, .nom-historial h3 { margin: 0 0 12px; }
-.nom-cambiar .campo > small { font-size: 12.5px; }
+.nom-pagina { max-width: 760px; margin: 24px auto 0; display: grid; gap: 18px; }
+.nom-tarjeta { padding: 24px 28px; overflow: visible; }
+.nom-cabecera { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+.nom-icono { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; color: var(--acento-texto); background: var(--acento-suave); border: 1px solid var(--borde-fuerte); }
+.nom-icono svg { width: 24px; height: 24px; }
+.nom-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-weight: 400; font-size: 20px; letter-spacing: .03em; }
+.nom-cabecera p { margin: 4px 0 0; color: var(--texto-2); font-size: 13.5px; }
+.nom-destinos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.nom-destinos button { display: grid; gap: 3px; padding: 12px 14px; text-align: left; font: inherit; color: var(--texto); cursor: pointer;
+  background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 12px; transition: border-color .15s, background .15s; }
+.nom-destinos button:hover:not(:disabled) { border-color: var(--borde-fuerte); }
+.nom-destinos button.activo { border-color: var(--acento); background: var(--acento-suave); }
+.nom-destinos button:disabled { opacity: .5; cursor: not-allowed; }
+.nom-destinos strong { font-size: 14px; }
+.nom-destinos small { font-size: 12.5px; color: var(--texto-2); }
+.nom-vista { margin: 2px 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borde); overflow-wrap: anywhere; }
+.nom-vista span { color: var(--texto-2); }
+.nom-bloqueado { margin: 0; padding: 14px; text-align: center; color: var(--texto-2); background: var(--superficie-2); border-radius: 10px; }
+.nom-hist-cab h3 { margin: 0 0 6px; }
 .nom-combo { position: relative; }
 .nom-combo .entrada { width: 100%; padding-right: 38px; }
 .nom-combo > button { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 36px; border: 0; background: none; color: var(--texto-2); cursor: pointer; font-size: 14px; }
@@ -1108,12 +1124,11 @@ body.ordenando .barra-superior::after { width: 100%; }
 .nom-op:hover, .nom-op.marcada { background: var(--acento-suave); }
 .nom-rango { flex: none; width: 48px; font-size: 12.5px; font-weight: 700; color: var(--acento-texto); }
 .nom-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.nom-pie { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
-.nom-pie .tenue { margin-right: auto; font-size: 13px; }
-.nom-historial #nom-cambios { margin-top: 8px; max-height: 780px; overflow-y: auto; }
-.nom-cambio { padding: 8px 0; border-bottom: 1px solid var(--borde); font-size: 13.5px; overflow-wrap: anywhere; }
+.nom-pie { display: flex; gap: 8px; justify-content: flex-end; }
+#nom-cambios { max-height: 380px; overflow-y: auto; }
+.nom-cambio { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; padding: 10px 2px; border-bottom: 1px solid var(--borde); font-size: 14px; overflow-wrap: anywhere; }
 .nom-cambio:last-child { border-bottom: 0; }
 .nom-cambio s { color: var(--texto-3); }
-@media (max-width: 1000px) { .nom-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .nom-pagina { margin-top: 0; } .nom-tarjeta { padding: 18px 16px; } .nom-destinos { grid-template-columns: 1fr; } }
 .ascensos { grid-template-columns: minmax(0, 1fr); }
 .tabla-vista td.asc-en { white-space: normal; }

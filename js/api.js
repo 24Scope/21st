@@ -100,6 +100,8 @@ function crearApiSupabase() {
     },
     // Historial de cambios de nombre (lo anota la base), del más nuevo al más viejo
     async listarCambiosNombre() { return ok(await sb.from('cambios_nombre').select('*').order('cambiado_en', { ascending: false }).limit(1000)); },
+    // De SDO a SGTM: Subteniente en adelante · de STTE en adelante: Capitán en adelante
+    async cambiarNombre(persona, nombre) { ok(await sb.rpc('cambiar_nombre', { p_persona: persona.id, p_nombre: nombre })); },
     async borrarMiembro(id) { ok(await sb.from('miembros').delete().eq('id', id)); },
 
     // hoja = { anio, mes, periodo }  (periodo = '' en los registros mensuales)
@@ -363,6 +365,7 @@ function crearApiDemo() {
       const max = Math.max(0, ...fs.map(r => r.anio * 100 + r.mes));
       return fs.filter(r => r.anio * 100 + r.mes === max);
     },
+    async cambiarNombre(persona, nombre) { await (persona.tropa ? this.guardarTropa({ id: persona.id, nombre }) : this.guardarMiembro({ id: persona.id, nombre })); },
     async listarCambiosNombre() { return (leer().cambios_nombre || []).slice().reverse(); },
     async guardarTropa(t) {
       const db = leer(); exigirEdicion(db); db.tropas = db.tropas || [];

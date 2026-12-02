@@ -3280,37 +3280,48 @@ async function vistaNombres(cont) {
     api.listarPlantelBU(), api.listarCambiosNombre(), api.listarPerfiles().catch(() => [])]);
   if (!cont.isConnected) return;
   const hoy = new Date(), idsBU = idsBUDelMes(plantel, hoy.getFullYear(), hoy.getMonth() + 1);
-  const editable = puedeEditar();
   let cambios = cambios0, elegido = null, visibles = [], marcado = -1;
   const deLegion = m => !m.tropa && m.activo && esDeLegion(m);
   const lista = () => ordenarMiembros(personas.filter(m => deLegion(m) || idsBU.has(m.id)));
-  const grupos = [['Élites y Sargento en adelante', deLegion], ['Tropas de la BU', m => !deLegion(m)]];
+  const grupos = [['Legión', deLegion], ['Tropas de la BU', m => !deLegion(m)]];
   // Los élites que no llegan a Sargento se muestran por su especialización
   const rango = m => ELITES[m.elite] && indiceRango(m.grado) < indiceRango(RANGO_MIN_MIEMBROS) ? m.elite : m.grado || '—';
   const quien = uid => {
     const p = perfiles.find(x => x.id === uid), m = p && personas.find(x => x.id === p.miembro_id);
     return m ? `${m.grado} ${m.nombre}` : p?.nombre || '—';
   };
-  cont.innerHTML = `<div class="nom-layout">
-    <section class="tarjeta nom-cambiar">
-      <h3>Cambiar un nombre</h3>
-      <div class="campo"><span>Persona</span>
+  // A quién se le cambia el nombre: cada grupo lo puede cambiar cierto rango (la base lo vuelve a controlar)
+  const esOficial = m => ['oficiales', 'comandantes'].includes(categoriaDeRango(m.grado));
+  const destinos = {
+    tropa:   { titulo: 'De Soldado a Sargento Mayor', quien: 'Lo cambia un Subteniente en adelante', minimo: 4, es: m => !esOficial(m) },
+    oficial: { titulo: 'De Subteniente en adelante',  quien: 'Lo cambia un Capitán en adelante',     minimo: 5, es: esOficial },
+  };
+  const puede = k => estado.perfil.rango >= destinos[k].minimo;
+  let destino = 'tropa';
+  cont.innerHTML = `<div class="nom-pagina">
+    <section class="tarjeta nom-tarjeta">
+      <header class="nom-cabecera"><span class="nom-icono">${iconoMenu('nombres')}</span>
+        <div><h2>Cambiar un nombre</h2><p>El nombre nuevo se actualiza en toda la web, también en Actividad BU.</p></div></header>
+      <div class="nom-destinos" role="radiogroup" aria-label="A quién se le cambia el nombre">
+        ${Object.entries(destinos).map(([k, d]) => `<button type="button" role="radio" data-destino="${k}" ${puede(k) ? '' : 'disabled'}>
+          <strong>${d.titulo}${puede(k) ? '' : ' 🔒'}</strong><small>${d.quien}</small></button>`).join('')}
+      </div>
+      ${puede('tropa') ? `<div class="campo"><span>Persona</span>
         <div class="nom-combo">
           <input class="entrada" id="nom-buscar" placeholder="Buscá por nombre o rango, o abrí la lista" autocomplete="off"
             role="combobox" aria-expanded="false" aria-controls="nom-opciones" aria-label="Persona">
           <button type="button" id="nom-abrir" tabindex="-1" aria-label="Ver todos">▾</button>
           <div class="nom-opciones" id="nom-opciones" role="listbox" hidden></div>
-        </div>
-        <small class="tenue">Élites y de Sargento en adelante activos, y quienes están en la BU en el último mes registrado.</small></div>
-      <form id="nom-form" hidden></form>
+        </div></div>
+      <form id="nom-form" hidden></form>` : '<p class="nom-bloqueado">Los nombres los pueden cambiar los oficiales, de Subteniente en adelante.</p>'}
     </section>
-    <aside class="tarjeta nom-historial"><h3>Últimos cambios</h3><div id="nom-cambios"></div></aside></div>`;
+    <section class="tarjeta nom-tarjeta"><div class="nom-hist-cab"><h3>Últimos cambios</h3></div><div id="nom-cambios"></div></section></div>`;
   const buscar = $('#nom-buscar', cont), ops = $('#nom-opciones', cont), form = $('#nom-form', cont);
   const etiqueta = m => `${rango(m)} ${m.nombre}`;
 
   function pintarOpciones(texto) {
     const t = normNombreAsc(texto);
-    const coinciden = lista().filter(m => normNombreAsc(`${rango(m)} ${m.grado} ${m.nombre} ${tieneNombreIconico(m) ? m.nombre_iconico : ''}`).includes(t));
+    const coinciden = lista().filter(m => destinos[destino].es(m) && normNombreAsc(`${rango(m)} ${m.grado} ${m.nombre} ${tieneNombreIconico(m) ? m.nombre_iconico : ''}`).includes(t));
     visibles = grupos.flatMap(([, es]) => coinciden.filter(es));
     marcado = t && visibles.length ? 0 : -1;
     ops.innerHTML = visibles.length ? grupos.map(([titulo, es]) => {
@@ -3329,16 +3340,28 @@ async function vistaNombres(cont) {
   function cerrar() { ops.hidden = true; buscar.setAttribute('aria-expanded', 'false'); buscar.value = elegido ? etiqueta(elegido) : buscar.value; }
   function elegir(m) {
     elegido = m; cerrar();
-    if (!editable) return;
     form.hidden = false;
     form.innerHTML = `<label class="campo"><span>Nombre nuevo</span>
         <input class="entrada" name="nombre" value="${esc(m.nombre)}" maxlength="60" required autocomplete="off"></label>
-      <div class="nom-pie"><span class="tenue">${idsBU.has(m.id) ? 'También cambia en Actividad BU.' : ''}</span>
+      <div class="nom-vista"><span>${esc(etiqueta(m))}</span> → <strong id="nom-vista"></strong></div>
+      <div class="nom-pie">
         <button type="button" class="btn" data-cancelar>Cancelar</button><button class="btn primario">Guardar</button></div>`;
+    const ver = () => { $('#nom-vista', form).textContent = `${rango(m)} ${form.elements.nombre.value.replace(/\s+/g, ' ').trim()}`; };
+    form.elements.nombre.oninput = ver; ver();
     form.elements.nombre.select();
   }
   function limpiar() { elegido = null; buscar.value = ''; form.hidden = true; form.innerHTML = ''; }
 
+  function pintarDestino() {
+    $$('[data-destino]', cont).forEach(b => { b.classList.toggle('activo', b.dataset.destino === destino); b.setAttribute('aria-checked', b.dataset.destino === destino); });
+  }
+  $('.nom-destinos', cont).onclick = ev => {
+    const b = ev.target.closest('[data-destino]'); if (!b || b.disabled || b.dataset.destino === destino) return;
+    destino = b.dataset.destino; pintarDestino(); limpiar();
+  };
+  pintarDestino();
+  pintarCambios();
+  if (!buscar) return;   // sin permiso: solo el historial
   buscar.onfocus = () => { buscar.select(); abrir(elegido ? '' : buscar.value); };
   buscar.onclick = () => { if (ops.hidden) abrir(elegido ? '' : buscar.value); };
   buscar.oninput = () => { elegido = null; form.hidden = true; abrir(buscar.value); };
@@ -3368,7 +3391,7 @@ async function vistaNombres(cont) {
     const boton = $('.btn.primario', form); boton.disabled = true;
     try {
       const antes = m.nombre;
-      await (m.tropa ? api.guardarTropa({ id: m.id, nombre }) : api.guardarMiembro({ id: m.id, nombre }));
+      await api.cambiarNombre(m, nombre);
       m.nombre = nombre;
       aviso(`${antes} ahora es ${nombre}.${idsBU.has(m.id) ? ' También en Actividad BU.' : ''}`);
       limpiar();
@@ -3382,7 +3405,6 @@ async function vistaNombres(cont) {
         <small class="tenue">${esc(quien(x.cambiado_por))} · ${new Date(x.cambiado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>`).join('')
       : '<div class="vacio-chico">Todavía no hay cambios.</div>';
   }
-  pintarCambios();
 }
 const tieneNombreIconico = m => !!m.nombre_iconico && m.nombre_iconico !== 'No';
 
