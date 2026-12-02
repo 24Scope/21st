@@ -200,7 +200,7 @@ const CATEGORIAS = {
    especialidad: true = se puede marcar de qué especialidad es (no es otro tipo de actividad) */
 const TIPOS_EVENTO = [
   { nombre: 'Entrenamiento 21', corto: 'Ent. 21',   color: '#c026d3' },                       // púrpura
-  { nombre: 'Entrenamiento BU', corto: 'Ent. BU',   color: '#475569' },                       // gris pizarra (Blackout Unit)
+  { nombre: 'Entrenamiento BU', corto: 'Ent. BU',   color: '#7c3aed' },                       // violeta, igual que la Try (Blackout Unit)
   { nombre: 'Rol de PJ', corto: 'Rol PJ',          color: '#c026d3' },                       // púrpura
   { nombre: 'Mini rol', corto: 'Mini rol',           color: '#facc15', texto: '#1c1917' },     // amarillo
   { nombre: 'Capacitación élite', corto: 'Cap. élite', color: '#38bdf8', texto: '#0c1a26', especialidad: true },   // celeste

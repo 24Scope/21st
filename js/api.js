@@ -182,7 +182,7 @@ function crearApiSupabase() {
     async registrarActividad(a) {
       return ok(await sb.rpc('registrar_actividad', { p_tipo: a.tipo, p_fecha: a.fecha, p_hora: a.hora || '',
         p_link: a.link, p_notas: a.notas || '', p_acompanantes: a.acompanantes || [], p_especializacion: a.especializacion || null,
-        p_ayudantes: a.ayudantes || [] }));
+        p_ayudantes: a.ayudantes || [], p_resultados: a.resultados || null }));
     },
     async anularActividad(id) { return ok(await sb.rpc('anular_actividad', { p_id: id })); },
     // ---- Avisos de inactividad

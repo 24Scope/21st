@@ -2005,6 +2005,9 @@ async function vistaReglamento(cont) {
 const CATS_FORMULARIO = ['comandantes', 'oficiales', 'suboficiales'];
 // Trys: se registran solo a nombre de quien la hizo
 const TIPOS_SIN_ACOMP = ['try_21', 'try_esp'];
+// Trys en las que se anota quiénes pasaron y quiénes no
+const TRYS_CON_RESULTADO = ['try_21', 'try_bu'];
+const textoResultado = lista => (lista || []).map(x => `${x.grado} ${x.nombre}`).join(', ');
 const ESPECIALIZACIONES_TRY = { ASE: 'Asalto', APE: 'Apoyo', RNE: 'Reconocimiento' };
 const ESP_DE_ELITE = { ASE: 'ASE', APE: 'APE', RNE: 'RNE', ARC: 'RNE' };
 // En qué registros cuenta cada miembro (igual que en la función registrar_actividad de la base)
@@ -2074,6 +2077,11 @@ async function vistaActividad(cont) {
           </div>
           <datalist id="lista-ayud"></datalist>
         </div>
+        <fieldset class="try-res" id="campo-try" hidden><legend>Resultado de la try</legend>
+          ${[['pasaron', 'Pasaron la try', ''], ['no_pasaron', 'No pasaron', '(opcional · dejalo vacío si pasaron todos)']].map(([k, t, ay]) => `
+            <div class="try-lista ${k}"><div class="try-cab"><strong>${t}</strong> <small class="tenue">${ay}</small></div>
+              <div data-filas="${k}"></div><button type="button" class="btn-link" data-mas="${k}">+ Agregar otra persona</button></div>`).join('')}
+          <p class="try-nota" id="nota-try"></p></fieldset>
         <label class="campo"><span>Link del informe en Discord</span>
           <input name="link" type="url" required placeholder="https://discord.com/channels/…" class="mono"></label>
         <label class="campo"><span>Notas <small class="tenue">(opcional)</small></span><textarea name="notas" maxlength="500" style="min-height:56px"></textarea></label>
@@ -2092,6 +2100,25 @@ async function vistaActividad(cont) {
     const seleccion = [];               // ids de los acompañantes, en el orden en que se eligieron
     const ayudantes = [];               // Try BU: oficiales y suboficiales que ayudaron
     const esTryBU = () => f.tipo.value === 'try_bu';
+    const conResultado = () => TRYS_CON_RESULTADO.includes(f.tipo.value);
+    const filaTry = () => `<div class="try-fila"><select class="entrada" data-grado aria-label="Rango"><option value="">Rango</option>${RANGOS_LEGION.map(g => `<option>${esc(g)}</option>`).join('')}</select>
+      <input class="entrada" data-nombre maxlength="60" placeholder="Nombre" autocomplete="off" aria-label="Nombre"><button type="button" class="try-quitar" data-quitar-fila aria-label="Quitar">×</button></div>`;
+    const listaTry = k => $$(`[data-filas="${k}"] .try-fila`, f).map(x => ({ grado: $('[data-grado]', x).value, nombre: $('[data-nombre]', x).value.replace(/\s+/g, ' ').trim() })).filter(x => x.grado || x.nombre);
+    ['pasaron', 'no_pasaron'].forEach(k => { $(`[data-filas="${k}"]`, f).innerHTML = filaTry(); });
+    $('#campo-try').onclick = ev => {
+      const mas = ev.target.closest('[data-mas]'), q = ev.target.closest('[data-quitar-fila]');
+      if (mas) { const c = $(`[data-filas="${mas.dataset.mas}"]`, f); c.insertAdjacentHTML('beforeend', filaTry()); $('[data-grado]', c.lastElementChild).focus(); }
+      if (q) { const c = q.closest('[data-filas]'); q.closest('.try-fila').remove(); if (!c.children.length) c.innerHTML = filaTry(); }
+    };
+    // Qué está mal en el resultado ('' si está bien)
+    function errorTry() {
+      const todos = [...listaTry('pasaron'), ...listaTry('no_pasaron')];
+      if (!todos.length) return 'Poné quiénes pasaron la try (rango y nombre).';
+      const mal = todos.find(x => !x.grado || !planoNombre(x.nombre));
+      if (mal) return mal.grado ? 'Falta un nombre en el resultado de la try.' : `Falta el rango de ${mal.nombre} en el resultado de la try.`;
+      const rep = todos.find((x, i) => todos.findIndex(y => planoNombre(y.nombre) === planoNombre(x.nombre)) !== i);
+      return rep ? `${rep.nombre} está repetido en el resultado de la try.` : '';
+    }
     const etiquetaAyud = m => `${m.grado} ${m.nombre}`;
     const candidatosAyud = () => candidatos.filter(m => CATS_FORMULARIO.includes(m.categoria) && !seleccion.includes(m.id) && !ayudantes.includes(m.id));
     function pintarAyudantes() {
@@ -2187,6 +2214,9 @@ async function vistaActividad(cont) {
       $('#titulo-acomp').textContent = esTryBU() ? '¿Con quién la organizaste? (co-organizador)'
         : f.tipo.value === 'ent_bu' ? '¿Con quién lo diste? (co-entrenador)' : '¿Con quién la hiciste?';
       $('#campo-ayud').hidden = !esTryBU();
+      $('#campo-try').hidden = !conResultado();
+      if (esTryBU()) { const [a, m] = (f.fecha.value || hoyISO).split('-').map(Number); $('#nota-try').textContent = `Al enviar, quienes pasaron se agregan a la planilla de Actividad BU de ${MESES[m - 1]} ${a}.`; }
+      else $('#nota-try').textContent = '';
       for (let i = ayudantes.length - 1; i >= 0; i--) if (seleccion.includes(ayudantes[i])) ayudantes.splice(i, 1);
       pintarAyudantes();
       buscar.disabled = tTry;
@@ -2232,14 +2262,18 @@ async function vistaActividad(cont) {
       if (!f.tipo.value) return aviso('Elegí qué actividad hiciste.', 'error');
       const link = f.link.value.trim();
       if (!/^https:\/\/([a-z]+\.)?(discord\.com|discordapp\.com)\//i.test(link)) return aviso('El link tiene que ser un enlace de Discord (https://discord.com/…).', 'error');
+      const error = conResultado() && errorTry();
+      if (error) return aviso(error, 'error');
       const btn = $('#btn-enviar-act'); btn.disabled = true;
       try {
         if (f.tipo.value === 'try_esp' && !f.especializacion.value) { aviso('Elegí de qué especialización fue la try.', 'error'); return; }
         const nueva = await api.registrarActividad({ tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, link, notas: f.notas.value.trim(),
           acompanantes: esTry() ? [] : elegidos(), especializacion: f.tipo.value === 'try_esp' ? f.especializacion.value : null,
-          ayudantes: esTryBU() ? [...ayudantes] : [] });
+          ayudantes: esTryBU() ? [...ayudantes] : [],
+          resultados: conResultado() ? { pasaron: listaTry('pasaron'), no_pasaron: listaTry('no_pasaron') } : null });
         mias.unshift(nueva);
-        aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.`);
+        const aBU = nueva.tipo === 'try_bu' ? (nueva.resultados?.pasaron || []).filter(x => x.nuevo).length : 0;
+        aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.${aBU ? ` ${plural(aBU, 'persona agregada', 'personas agregadas')} a Actividad BU.` : ''}`);
         pintarFormulario(); pintarMias();
       } catch (e) { fallo(e); }
       finally { const b = $('#btn-enviar-act'); if (b) b.disabled = false; }
@@ -2259,6 +2293,8 @@ async function vistaActividad(cont) {
         <div class="mia-cab"><strong>${esc(tipoDe(a.tipo)?.nombre || a.tipo)}${a.especializacion ? ` · ${esc(ESPECIALIZACIONES_TRY[a.especializacion] || a.especializacion)}` : ''}</strong>
           <span class="tenue">${cuando}${a.hora ? ` · ${esc(a.hora)}` : ''}</span></div>
         ${con.length ? `<div class="mia-con">Con ${con.map(id => esc(etiquetaMiembro(id))).join(', ')}</div>` : ''}
+        ${a.resultados?.pasaron?.length ? `<div class="mia-con">Pasaron: ${esc(textoResultado(a.resultados.pasaron))}</div>` : ''}
+        ${a.resultados?.no_pasaron?.length ? `<div class="mia-con">No pasaron: ${esc(textoResultado(a.resultados.no_pasaron))}</div>` : ''}
         <div class="mia-pie"><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Informe ↗</a>
           ${min ? `<span class="mia-tiempo">Podés anularla ${min < 1 ? 'menos de 1 min más' : `${Math.ceil(min)} min más`}</span>` : a.autor_perfil !== estado.perfil.id ? `<span class="tenue">La cargó ${esc(etiquetaMiembro(a.autor_miembro))}</span>` : ''}
           ${min || anulaSiempre ? `<button class="btn chico peligro" data-anular="${a.id}">Anular</button>` : ''}</div>
@@ -2984,11 +3020,11 @@ async function vistaEscalafon(cont) {
 
 /* ============================================================ REVISIÓN DE ACTIVIDAD (Suboficiales, Oficiales y Comandantes) */
 // Color de la etiqueta de cada tipo de actividad (los tipos nuevos que no estén acá usan gris)
-// Mismos colores que el Calendario: 21st y Rol de PJ púrpura, BU gris, Try BU violeta, élite celeste, miniroles y misiones amarillo
+// Mismos colores que el Calendario: 21st y Rol de PJ púrpura, Entrenamiento y Try BU violeta, élite celeste, miniroles y misiones amarillo
 const COLOR_TIPO_ACT = {
   ent_21: '#c026d3', try_21: '#c026d3', rol_pj: '#c026d3',
-  ent_bu: '#64748b', cap_sombra: '#64748b',
-  try_bu: '#7c3aed',
+  cap_sombra: '#64748b',
+  ent_bu: '#7c3aed', try_bu: '#7c3aed',
   ent_esp: '#38bdf8', try_esp: '#38bdf8',
   minirol: '#facc15', mision: '#facc15', mis_21: '#facc15', mis_bu: '#facc15', mis_elite: '#facc15',
 };
@@ -3132,6 +3168,8 @@ async function vistaRevision(cont) {
       ${dato('Cargada por', a.autor_miembro ? esc(etiqueta(a.autor_miembro)) : '—')}
       ${dato('Con', lista(acomp))}
       ${(a.ayudantes || []).length ? dato('Ayudantes', lista(a.ayudantes)) : ''}
+      ${a.resultados?.pasaron?.length ? dato('Pasaron la try', esc(textoResultado(a.resultados.pasaron))) : ''}
+      ${a.resultados?.no_pasaron?.length ? dato('No pasaron', esc(textoResultado(a.resultados.no_pasaron))) : ''}
       ${a.notas ? dato('Notas', `<span style="white-space:pre-wrap">${esc(a.notas)}</span>`) : ''}
       ${dato('Registrada el', a.creado_en ? esc(new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })) : '—')}
       ${a.rechazada ? dato('Motivo del rechazo', a.rechazo_motivo ? esc(a.rechazo_motivo) : '<span class="tenue">Sin motivo</span>') : ''}
@@ -3720,23 +3758,17 @@ function agruparPeticiones(lista) {
   }
   return [...g.values()];
 }
-// Recuadro "Actividad BU" de una revisión: qué suma (o sumó) cada miembro y qué nombres quedan como petición
-function recuadroBU(efectos, pendientes, personas, verificada) {
-  if (!efectos.length && !pendientes.length && verificada) return '';
+// Actividad BU de una revisión, en palabras: a quiénes se suma (o se sumó) y qué nombres quedan para revisar
+function textoBU(efectos, pendientes, personas, verificada) {
+  if (!efectos.length && !pendientes.length) return '';
   const porId = new Map(personas.map(p => [p.id, p])), g = new Map();
   for (const e of efectos) { if (!g.has(e.miembro_id)) g.set(e.miembro_id, {}); const x = g.get(e.miembro_id); x[e.columna] = (x[e.columna] || 0) + 1; }
-  const filas = [...g].map(([id, por]) => ({ p: porId.get(id) || { grado: '—', nombre: 'Desconocido' }, por })).sort((a, b) => compararRango(a.p, b.p));
-  const n = v => `<td class="num ${v ? '' : 'cero'}">${v || '–'}</td>`;
-  const pets = agruparPeticiones(pendientes);
-  return `<section class="tarjeta asc-bu"><h3>Actividad BU</h3>
-    <p class="tenue">${verificada ? 'Lo que esta revisión sumó en la BU.' : 'Al verificar, estas actividades se suman en la BU a todos los participantes que figuran en ella, de cualquier rango. Es aparte del recuento de ascensos.'}</p>
-    ${filas.length ? `<div class="envoltorio-tabla"><table class="datos tabla-vista"><thead><tr><th>Rango</th><th data-ancho-min="150" data-sin-cortar>Miembro de la BU</th><th class="num">Misiones</th><th class="num">Ent. BU participante</th></tr></thead>
-      <tbody>${filas.map(({ p, por }) => `<tr><td class="tenue">${esc(p.grado || '—')}</td><td class="v-nombre">${esc(p.nombre)}</td>${n(por.misiones)}${n(por.ent_bu_part)}</tr>`).join('')}</tbody></table></div>`
-      : '<div class="vacio-chico">Ningún participante coincide con un miembro de la BU.</div>'}
-    ${pets.length ? `<div class="asc-bu-pet"><strong>No coinciden con nadie de la BU (${pets.length})</strong>
-      <span class="tenue">Al verificar quedan como petición en Actividad BU, para que un Comandante los asigne, los agregue o los rechace.</span>
-      <div class="asc-bu-chips">${pets.map(p => `<span><b>${esc(p.grado)} ${esc(p.nombre)}</b> ${esc(textoActBU(p.por))}</span>`).join('')}</div></div>` : ''}
-  </section>`;
+  const filas = [...g].map(([id, por]) => ({ p: porId.get(id) || { grado: '', nombre: 'Desconocido' }, por })).sort((a, b) => compararRango(a.p, b.p));
+  const lista = xs => xs.map(({ p, por }) => `<b>${esc(p.grado)} ${esc(p.nombre)}</b> <span class="tenue">(${esc(textoActBU(por))})</span>`).join(', ');
+  return `<div class="asc-bu">
+    ${filas.length ? `<p>${verificada ? 'Se cargaron' : 'Se están cargando'} actividades para la subdivisión <strong>Blackout Unit</strong> a: ${lista(filas)}.</p>` : ''}
+    ${pendientes.length ? `<p class="asc-bu-pet">Los siguientes nombres no coincidieron con un miembro de la BU y están para revisar: ${lista(agruparPeticiones(pendientes).map(p => ({ p, por: p.por })))}.</p>` : ''}
+  </div>`;
 }
 // Calcula y guarda lo que una revisión verificada suma en la BU. Devuelve { sumados, texto }.
 async function aplicarBUAscenso(rev) {
@@ -3905,13 +3937,13 @@ async function vistaAscensos(cont) {
           <button class="btn primario" id="asc-guardar">Guardar revisión</button>
         </div>
       </section>`;
+    $('#asc-resultado tbody').onclick = alternarInformes;
     $('#asc-resultado thead').onclick = ev => {
       const t = ev.target.closest('[data-orden]'); if (!t) return;
       orden = siguienteOrdenAsc(orden, t.dataset.orden); pintarResultado();
     };
     $('#asc-nombre-rev').oninput = ev => { datos.tituloRev = ev.target.value; guardarLocal(); };
     $('#asc-guardar').onclick = async ev => {
-      if (!lista.length) return aviso('No hay ninguna persona para guardar en esta revisión.', 'error');
       ev.target.disabled = true;
       try {
         const r = await api.crearRevisionAscenso({ titulo: $('#asc-nombre-rev').value.trim() || tituloDef,
@@ -3985,8 +4017,28 @@ function resumenAscenso(lista, nInformes) {
   return `<div class="rejilla resumen-hoja">${t(nInformes, 'Informes')}${t(lista.length, 'Personas')}
     ${t(tot('actividades'), 'Actividades')}${t(tot('lider'), 'Liderazgos')}${t(tot('sub'), 'Subliderazgos')}</div>`;
 }
-// Títulos cortos de los informes en los que figura una persona
-const titulosInformes = (p, informes) => (p.informes || []).map(i => informes[i]?.titulo?.replace(/^\s*registro\s+de\s+/i, '') || `Informe ${i + 1}`).join(', ');
+// En qué informes figura una persona: el botón de su fila y la fila que se despliega (actividad, fecha y link de cada uno)
+const celdaInformes = (p, abierto) => p.informes?.length
+  ? `<button type="button" class="asc-ver-en" data-ver-en aria-expanded="${!!abierto}">${plural(p.informes.length, 'informe', 'informes')} <i>▾</i></button>` : '<span class="tenue">—</span>';
+function filaInformes(p, informes, columnas, abierto) {
+  if (!p.informes?.length) return '';
+  const item = i => {
+    const inf = informes[i]; if (!inf) return '';
+    const f = inf.titulo || inf.link ? fechaInforme(inf, null) : null, sinFecha = !lugarFechaDeTitulo(inf.titulo).fecha && !fechaDeLinkDiscord(inf.link);
+    const { lugar } = lugarFechaDeTitulo(inf.titulo);
+    return `<li><strong>${esc(nombreActAsc(actividadInforme(inf)) || inf.titulo || `Informe ${i + 1}`)}</strong>
+      ${inf.link ? `<a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">${esc(inf.link)}</a>` : '<span class="tenue">Sin link</span>'}
+      <span class="tenue">${f && !sinFecha ? esc(f.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })) : 'Sin fecha'}${lugar ? ` · ${esc(lugar)}` : ''}</span></li>`;
+  };
+  return `<tr class="asc-en" ${abierto ? '' : 'hidden'}><td colspan="${columnas}"><ul>${[...p.informes].sort((a, b) => a - b).map(item).join('')}</ul></td></tr>`;
+}
+// Abre o cierra los informes de la fila del botón tocado; devuelve el estado (null si no se tocó ese botón)
+function alternarInformes(ev) {
+  const b = ev.target.closest('[data-ver-en]'); if (!b) return null;
+  const fila = b.closest('tr').nextElementSibling, abierto = fila.hidden;
+  fila.hidden = !abierto; b.setAttribute('aria-expanded', abierto);
+  return abierto;
+}
 function tablaAscenso(lista, informes, orden, porNombre) {
   const tipos = tiposUsadosAsc(lista);
   const th = (id, t, num) => `<th class="${num ? 'num' : ''} ${orden?.id === id ? 'ordenada' : ''}" data-orden="${id}" ${id === 'nombre' ? 'data-ancho-min="150" data-sin-cortar' : ''}>${t}${orden?.id === id ? (orden.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
@@ -4000,8 +4052,8 @@ function tablaAscenso(lista, informes, orden, porNombre) {
         <td class="v-nombre">${m ? `<a class="link-perfil" href="#/perfil?id=${m.id}">${esc(p.nombre)}</a>` : esc(p.nombre)}</td>
         ${tipos.map(t => n(p.por?.[t])).join('')}
         <td class="num"><b>${+p.actividades || 0}</b></td>${n(p.lider)}${n(p.sub)}
-        <td class="v-texto asc-en">${esc(titulosInformes(p, informes))}</td></tr>`;
-    }).join('') : `<tr><td colspan="${6 + tipos.length}" class="vacio-chico">Ningún participante entra en esta revisión.</td></tr>`}</tbody></table>`;
+        <td>${celdaInformes(p)}</td></tr>${filaInformes(p, informes, 6 + tipos.length)}`;
+    }).join('') : `<tr><td colspan="${6 + tipos.length}" class="vacio-chico">Ninguna tropa entra en esta revisión.</td></tr>`}</tbody></table>`;
 }
 function verInformesAscenso(informes) {
   abrirModal(informes.length === 1 ? (informes[0].titulo || 'Informe') : `Informes (${informes.length})`,
@@ -4022,8 +4074,8 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
   if (!cont.isConnected) return;
   const planActual = () => rev.efectos_bu != null ? { efectos: rev.efectos_bu, pendientes: [], informesBU: 1 } : planBU(rev.informes, dBU, new Date(rev.creado_en || Date.now()), personas);
   let planDeBU = planActual();
-  const seccionBU = () => (planDeBU = planActual()).informesBU ? recuadroBU(planDeBU.efectos, planDeBU.pendientes, dBU.personas, rev.efectos_bu != null) : '';
-  const descartados = new Set(), seleccion = new Set();
+  const seccionBU = () => (planDeBU = planActual()).informesBU ? textoBU(planDeBU.efectos, planDeBU.pendientes, dBU.personas, rev.efectos_bu != null) : '';
+  const descartados = new Set(), seleccion = new Set(), abiertos = new Set();   // abiertos: filas con sus informes a la vista
   const borrador = rev.estado === 'borrador';
   const puedeBorrar = esAdmin() || (borrador && rev.creado_por === estado.perfil.id);
   const rangosRev = [...CATEGORIA_POR_RANGO.soldados, ...CATEGORIA_POR_RANGO.cabos];
@@ -4071,6 +4123,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
         sb.disabled = true;
         try { const r = await aplicarBUAscenso(rev); aviso(r.texto || 'Listo.'); navegar(); } catch (e) { fallo(e); sb.disabled = false; }
       };
+      $('#asc-captura tbody').onclick = alternarInformes;
       $('#asc-captura thead').onclick = ev => { const t = ev.target.closest('[data-orden]'); if (t) { orden = siguienteOrdenAsc(orden, t.dataset.orden); pintar(); } };
       const des = $('#asc-desverificar');
       if (des) des.onclick = async () => {
@@ -4090,8 +4143,13 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
     cont.innerHTML = cab + `
       ${otroGuardo ? '<div class="aviso-cambio">Otra persona guardó cambios en esta revisión. <button class="btn chico" id="asc-recargar">Recargar</button></div>' : ''}
       <section class="tarjeta asc-verificar">
-        <h3>Verificación</h3>
-        <p class="tenue" style="margin:2px 0 12px">Revisá que no haya nombres repetidos o mal escritos, gente con dos nombres (juntalos) o nombres de más (borralos). Podés editar cualquier dato. Cuando esté todo bien, tocá <strong>Verificar y guardar</strong>.</p>
+        <header class="asc-ver-cab">
+          <div><h3>Verificación</h3>
+            <p class="tenue">Revisá los nombres, corregí lo que haga falta y tocá <strong>Verificar y guardar</strong>.</p></div>
+          <div class="asc-ver-botones"><span class="tenue" id="asc-estado-cambios">${cambios ? 'Cambios sin guardar' : ''}</span>
+            <button class="btn" id="asc-guardar-cambios" ${cambios ? '' : 'disabled'}>Guardar cambios</button>
+            <button class="btn primario" id="asc-verificar">✓ Verificar y guardar</button></div>
+        </header>
         ${interrogantes.length ? `<div class="asc-dups asc-viejos"><strong>❓ Pueden ser nombres anteriores (${interrogantes.length})</strong>
           ${interrogantes.map(({ p, m, actual }) => `<div class="asc-dup">
             <span>¿<b>${esc(p.grado)} ${esc(p.nombre)}</b> <span class="tenue">(${p.actividades})</span> es <b>${esc(m.grado)} ${esc(m.nombre)}</b>? <span class="tenue">Antes se llamaba ${esc(antesDe(m).find(x => planoNombre(x) === planoNombre(p.nombre)))}.${actual ? ' Se juntan sus actividades.' : ''}</span></span>
@@ -4099,41 +4157,36 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
         ${dups.length ? `<div class="asc-dups"><strong>Posibles duplicados (${dups.length})</strong>
           ${dups.slice(0, 12).map(([a, b]) => `<div class="asc-dup">
             <span>¿<b>${esc(a.grado)} ${esc(a.nombre)}</b> <span class="tenue">(${a.actividades})</span> y <b>${esc(b.grado)} ${esc(b.nombre)}</b> <span class="tenue">(${b.actividades})</span> son la misma persona?</span>
-            <button class="btn chico" data-juntar="${a.k},${b.k}">Juntar</button><button class="btn-link" data-descartar="${a.k},${b.k}">No</button></div>`).join('')}</div>`
-          : '<div class="tenue asc-sin-dups">✓ No se encontraron nombres parecidos.</div>'}
+            <button class="btn chico" data-juntar="${a.k},${b.k}">Juntar</button><button class="btn-link" data-descartar="${a.k},${b.k}">No</button></div>`).join('')}</div>` : ''}
         <div class="herramientas asc-herr">
-          <button class="btn chico" id="asc-juntar-sel" disabled>Juntar seleccionados</button>
-          <button class="btn chico peligro" id="asc-borrar-sel" disabled>Borrar seleccionados</button>
           <button class="btn chico" id="asc-agregar-p">+ Agregar persona</button>
           <button class="btn chico" id="asc-ver-informes">Ver informes originales</button>
           <span class="espacio"></span>
-          <span class="tenue" id="asc-estado-cambios">${cambios ? 'Cambios sin guardar' : ''}</span>
-          <button class="btn chico" id="asc-guardar-cambios" ${cambios ? '' : 'disabled'}>Guardar cambios</button>
-          <button class="btn primario" id="asc-verificar">✓ Verificar y guardar</button>
+          <button class="btn chico" id="asc-juntar-sel" disabled>Juntar seleccionados</button>
+          <button class="btn chico peligro" id="asc-borrar-sel" disabled>Borrar seleccionados</button>
         </div>
-        <div class="envoltorio-tabla"><table class="datos tabla-vista asc-editable"><thead><tr>
+        <div class="envoltorio-tabla asc-tabla"><table class="datos tabla-vista asc-editable"><thead><tr>
           <th style="width:34px"><input type="checkbox" id="asc-sel-todo" aria-label="Seleccionar todos"></th>
-          ${thO('grado', 'Rango')}${thO('nombre', 'Nombre', 'data-ancho-min="190"')}
+          ${thO('grado', 'Rango')}${thO('nombre', 'Nombre', 'data-ancho-min="170"')}
           ${tipos.map(t => thO('t_' + t, TIPOS_INFORME_ASC[t].plural, 'class="num"')).join('')}
           ${thO('actividades', 'Total', 'class="num"')}${thO('lider', 'Liderazgos', 'class="num"')}${thO('sub', 'Subliderazgos', 'class="num"')}
           <th>En los informes</th><th></th>
-        </tr></thead><tbody>${personas.map(p => {
-          const m = porNombre.get(normNombreAsc(p.nombre)), rep = nombresRepetidos.has(normNombreAsc(p.nombre));
-          const num = (campo, v) => `<td class="num"><input class="entrada mini num" type="number" min="0" data-campo="${campo}" value="${+v || 0}"></td>`;
+        </tr></thead><tbody>${personas.length ? personas.map(p => {
+          const rep = nombresRepetidos.has(normNombreAsc(p.nombre));
+          const num = (campo, v) => `<td class="num"><input class="entrada mini num ${+v ? '' : 'cero'}" type="number" min="0" data-campo="${campo}" value="${+v || 0}"></td>`;
           return `<tr data-k="${p.k}" class="${seleccion.has(p.k) ? 'seleccionada' : ''}">
             <td><input type="checkbox" data-sel ${seleccion.has(p.k) ? 'checked' : ''} aria-label="Seleccionar"></td>
             <td><select class="entrada mini" data-campo="grado">${[...rangosRev].reverse().map(g => `<option ${g === p.grado ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></td>
-            <td><div class="asc-nombre"><input class="entrada mini ${rep ? 'error' : ''}" data-campo="nombre" value="${esc(p.nombre)}" maxlength="60">
-              <span class="asc-miembro ${m ? 'ok' : ''}" title="${m ? `Está en Miembros: ${esc(m.grado)} ${esc(m.nombre)}` : 'No coincide con nadie de Miembros de la legión (revisá cómo está escrito)'}">${m ? '✓' : '?'}</span></div></td>
+            <td><input class="entrada mini asc-nombre ${rep ? 'error' : ''}" data-campo="nombre" value="${esc(p.nombre)}" maxlength="60"></td>
             ${tipos.map(t => num('t_' + t, p.por[t])).join('')}
-            <td class="num"><b data-total>${p.actividades}</b></td>
+            <td class="num asc-total"><b data-total>${p.actividades}</b></td>
             ${num('lider', p.lider)}${num('sub', p.sub)}
-            <td class="v-texto asc-en">${esc(titulosInformes(p, rev.informes || []) || '—')}</td>
-            <td><button class="btn-link peligro" data-borrar-p="${p.k}" title="Borrar a ${esc(p.nombre)}">Borrar</button></td></tr>`;
-        }).join('')}</tbody></table></div>
-        <p class="ayuda">✓ = el nombre coincide con alguien de Miembros de la legión · ? = no coincide (puede estar mal escrito). En rojo: nombre repetido, juntalo o corregilo antes de verificar. El total es la suma de las actividades.</p>
+            <td>${celdaInformes(p, abiertos.has(p.k))}</td>
+            <td><button class="btn-link peligro" data-borrar-p="${p.k}" title="Borrar a ${esc(p.nombre)}">Borrar</button></td></tr>${filaInformes(p, rev.informes || [], 8 + tipos.length, abiertos.has(p.k))}`;
+        }).join('') : `<tr><td colspan="${8 + tipos.length}" class="vacio-chico">No hay tropas para ascender en esta revisión. La podés verificar igual.</td></tr>`}</tbody></table></div>
+        <p class="ayuda">Tocá los informes de una persona para ver en cuáles aparece. Un nombre marcado en rojo está repetido: juntalo o corregilo antes de verificar.</p>
+        ${seccionBU()}
       </section>
-      ${seccionBU()}
       <div class="asc-acciones">${puedeBorrar ? '<button class="btn peligro" id="asc-borrar">Borrar revisión</button>' : ''}</div>`;
     eventosComunes();
     eventosEdicion();
@@ -4216,6 +4269,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
       const campo = ev.target.dataset.campo; if (!campo) return;
       const tr = ev.target.closest('tr'), p = personas.find(x => x.k === tr.dataset.k);
       const n = Math.max(0, parseInt(ev.target.value, 10) || 0);
+      if (ev.target.type === 'number') ev.target.classList.toggle('cero', !n);
       if (campo.startsWith('t_')) { p.por[campo.slice(2)] = n; recalcularTotal(p); $('[data-total]', tr).textContent = p.actividades; }
       else if (['lider', 'sub'].includes(campo)) p[campo] = n;
       else p[campo] = ev.target.value;
@@ -4227,11 +4281,13 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
         ev.target.checked ? seleccion.add(k) : seleccion.delete(k);
         ev.target.closest('tr').classList.toggle('seleccionada', ev.target.checked); actualizarSel(); return;
       }
-      if (ev.target.dataset.campo === 'nombre') pintar();   // para volver a buscar duplicados y la marca de Miembros
+      if (ev.target.dataset.campo === 'nombre') pintar();   // para volver a buscar duplicados
     };
     $('#asc-sel-todo').onchange = ev => { personas.forEach(p => ev.target.checked ? seleccion.add(p.k) : seleccion.delete(p.k)); pintar(); };
     tabla.querySelector('thead').onclick = ev => { const t = ev.target.closest('[data-orden]'); if (t) { orden = siguienteOrdenAsc(orden, t.dataset.orden); pintar(); } };
     tabla.onclick = async ev => {
+      const abierto = alternarInformes(ev), k = ev.target.closest('tr')?.dataset.k;
+      if (abierto !== null) { abierto ? abiertos.add(k) : abiertos.delete(k); return; }
       const b = ev.target.closest('[data-borrar-p]'); if (!b) return;
       const p = personas.find(x => x.k === b.dataset.borrarP);
       if (!await confirmar('Borrar persona', `¿Sacar a ${p.grado} ${p.nombre} de esta revisión?`, 'Borrar')) return;
@@ -4269,7 +4325,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
     if (rep.length) return aviso(`Hay nombres repetidos (${rep.join(', ')}): juntalos antes de guardar.`, 'error');
     if (verificar) {
       const dups = posiblesDuplicados(personas, descartados).length;
-      if (!await confirmar('Verificar y guardar', `Se guarda la revisión con ${personas.length} personas y queda verificada en el historial. Después ya no se puede modificar.`
+      if (!await confirmar('Verificar y guardar', `Se guarda la revisión ${personas.length ? `con ${plural(personas.length, 'persona', 'personas')}` : 'sin tropas para ascender'} y queda verificada en el historial. Después ya no se puede modificar.`
         + (dups ? ` Todavía hay ${dups} posible${dups === 1 ? '' : 's'} duplicado${dups === 1 ? '' : 's'} sin revisar.` : '')
         + (planDeBU.efectos.length || planDeBU.pendientes.length ? ` En Actividad BU se suman ${plural(planDeBU.efectos.length, 'actividad', 'actividades')}${planDeBU.pendientes.length ? ` y ${plural(agruparPeticiones(planDeBU.pendientes).length, 'nombre queda', 'nombres quedan')} como petición` : ''}.` : ''), 'Verificar')) return;
     }
