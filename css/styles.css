@@ -297,8 +297,6 @@ table.datos { width: 100%; border-collapse: collapse; background: var(--superfic
 .cal-dia.puede { cursor: pointer; }
 .cal-dia.pasado .cal-num { opacity: .55; }
 .chip-acomp.chip-fijo { padding-right: 10px; }
-.campo.deshabilitado .selector-acomp { opacity: .55; background: var(--superficie-2); }
-.campo.deshabilitado .selector-acomp input { cursor: not-allowed; }
 .cal-dia.puede:hover { box-shadow: inset 0 0 0 2px var(--acento-suave); }
 .cal-num { font-size: 12.5px; font-weight: 600; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
 .cal-dia.hoy .cal-num { background: var(--acento); color: #fff; }
@@ -1159,15 +1157,25 @@ tr.asc-en ul { list-style: none; margin: 0; padding: 12px 0 0; display: grid; gr
 tr.asc-en li { display: grid; gap: 3px; padding: 9px 12px; border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: 8px; background: var(--superficie); font-size: 13px; min-width: 0; }
 tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 /* Resultado de una try */
-.try-res { margin: 0 0 14px; padding: 14px 16px 12px; border: 1px solid var(--borde-fuerte); border-radius: 12px; display: grid; gap: 14px; min-width: 0; }
-.try-res[hidden] { display: none; }
-.try-res legend { padding: 0 6px; font-size: 13px; font-weight: 700; }
-.try-lista { padding-left: 12px; border-left: 3px solid #22c55e; }
-.try-lista.no_pasaron { border-left-color: var(--peligro); }
-.try-cab { margin-bottom: 8px; font-size: 13.5px; }
-.try-fila { display: grid; grid-template-columns: 110px minmax(0, 1fr) 34px; gap: 8px; margin-bottom: 8px; }
-.try-fila .entrada { width: 100%; }
-.try-quitar { border: 0; background: none; color: var(--texto-3); font-size: 20px; cursor: pointer; border-radius: 8px; }
-.try-quitar:hover { color: var(--peligro); background: var(--superficie-2); }
-.try-nota { margin: 0; font-size: 12.5px; color: var(--texto-2); }
+.try-res { margin: 0 0 14px; }
+.try-res[hidden], .try-lista[hidden], .try-chips[hidden], .fila-campos[hidden] { display: none; }
+.try-cols { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-start; }
+.try-lista { flex: 1 1 240px; max-width: 300px; min-width: 0; }
+.try-cab { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+.try-cab i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+.try-lista.no_pasaron .try-cab i { background: var(--peligro); }
+.try-cab small { font-weight: 400; }
+.try-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.try-fila { display: grid; grid-template-columns: 92px minmax(0, 1fr) 32px; gap: 6px; }
+.try-fila.esp { grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1fr) 32px; }
+.try-lista:has(.try-fila.esp) { max-width: 440px; flex-basis: 320px; }
+.try-fila .entrada { width: 100%; min-width: 0; height: 32px; padding: 0 8px; font-size: 13px; }
+.try-fila .btn { height: 32px; padding: 0; justify-content: center; }
+.try-nadie { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--texto-2); cursor: pointer; }
+.link-informe { display: flex; gap: 8px; }
+.link-informe input { flex: 1; min-width: 0; }
+.link-informe .btn { flex: none; }
+.campo input.bloqueado { opacity: .6; cursor: not-allowed; background: var(--superficie-2); }
+#texto-informe { width: 100%; margin-top: 8px; font-size: 12px; }
+.try-nota { margin: 6px 0 0; font-size: 12.5px; color: var(--texto-2); }
 .try-nota:empty { display: none; }

@@ -2007,7 +2007,8 @@ const CATS_FORMULARIO = ['comandantes', 'oficiales', 'suboficiales'];
 const TIPOS_SIN_ACOMP = ['try_21', 'try_esp'];
 // Trys en las que se anota quiénes pasaron y quiénes no
 const TRYS_CON_RESULTADO = ['try_21', 'try_bu'];
-const textoResultado = lista => (lista || []).map(x => `${x.grado} ${x.nombre}`).join(', ');
+const textoResultado = lista => (lista || []).map(x => `${x.grado || x.numero || ''} ${x.nombre}${x.discord ? ` (DS: ${x.discord})` : ''}`.trim()).join(', ');
+const SIGLA_ESP = { ASE: 'AS', APE: 'AP', RNE: 'RN' };
 const ESPECIALIZACIONES_TRY = { ASE: 'Asalto', APE: 'Apoyo', RNE: 'Reconocimiento' };
 const ESP_DE_ELITE = { ASE: 'ASE', APE: 'APE', RNE: 'RNE', ARC: 'RNE' };
 // En qué registros cuenta cada miembro (igual que en la función registrar_actividad de la base)
@@ -2061,8 +2062,11 @@ async function vistaActividad(cont) {
           <label class="campo"><span>Fecha</span><input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}"></label>
           <label class="campo"><span>Hora</span><input name="hora" type="time" value="${pad(new Date().getHours())}:${pad(new Date().getMinutes())}"></label>
         </div>
-        <label class="campo" id="campo-esp" hidden><span>Especialización de la try <small class="tenue" id="ayuda-esp"></small></span>
-          <select name="especializacion"><option value="">— Elegir —</option>${Object.entries(ESPECIALIZACIONES_TRY).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
+        <div class="fila-campos" id="fila-esp" hidden>
+          <label class="campo"><span>Especialización <small class="tenue" id="ayuda-esp"></small></span>
+            <select name="especializacion"><option value="">— Elegir —</option>${Object.entries(ESPECIALIZACIONES_TRY).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
+          <label class="campo"><span>Staff</span><input name="staff" maxlength="80" value="${esc(yo.nombre)}" autocomplete="off"></label>
+        </div>
         <div class="campo" id="campo-acomp"><span><span id="titulo-acomp">¿Con quién la hiciste?</span> <small class="tenue" id="limite-acomp">(opcional)</small></span>
           <div class="selector-acomp" id="selector-acomp">
             <div class="chips-acomp" id="chips-acomp"></div>
@@ -2077,14 +2081,12 @@ async function vistaActividad(cont) {
           </div>
           <datalist id="lista-ayud"></datalist>
         </div>
-        <fieldset class="try-res" id="campo-try" hidden><legend>Resultado de la try</legend>
-          ${[['pasaron', 'Pasaron la try', ''], ['no_pasaron', 'No pasaron', '(opcional · dejalo vacío si pasaron todos)']].map(([k, t, ay]) => `
-            <div class="try-lista ${k}"><div class="try-cab"><strong>${t}</strong> <small class="tenue">${ay}</small></div>
-              <div data-filas="${k}"></div><button type="button" class="btn-link" data-mas="${k}">+ Agregar otra persona</button></div>`).join('')}
-          <p class="try-nota" id="nota-try"></p></fieldset>
-        <label class="campo"><span>Link del informe en Discord</span>
-          <input name="link" type="url" required placeholder="https://discord.com/channels/…" class="mono"></label>
-        <label class="campo"><span>Notas <small class="tenue">(opcional)</small></span><textarea name="notas" maxlength="500" style="min-height:56px"></textarea></label>
+        <div class="try-res" id="campo-try" hidden><div class="try-cols" id="try-cols"></div><p class="try-nota" id="nota-try"></p></div>
+        <label class="campo"><span><span id="titulo-notas">Notas</span> <small class="tenue">(opcional)</small></span><textarea name="notas" maxlength="500" style="min-height:56px"></textarea></label>
+        <div class="campo"><span>Link del informe en Discord</span>
+          <div class="link-informe"><input name="link" type="url" required placeholder="https://discord.com/channels/…" class="mono" aria-label="Link del informe en Discord"><button type="button" class="btn" id="btn-informe" hidden>Generar informe</button></div>
+          <p class="try-nota" id="nota-informe"></p>
+          <textarea id="texto-informe" class="entrada mono" readonly hidden rows="9" aria-label="Informe"></textarea></div>
         <div class="vista-previa" id="vista-previa"></div>
         <div class="aviso-act" id="aviso-act"></div>
         <button class="btn primario btn-ancho" id="btn-enviar-act">Enviar actividad</button>
@@ -2101,24 +2103,103 @@ async function vistaActividad(cont) {
     const ayudantes = [];               // Try BU: oficiales y suboficiales que ayudaron
     const esTryBU = () => f.tipo.value === 'try_bu';
     const conResultado = () => TRYS_CON_RESULTADO.includes(f.tipo.value);
-    const filaTry = () => `<div class="try-fila"><select class="entrada" data-grado aria-label="Rango"><option value="">Rango</option>${RANGOS_LEGION.map(g => `<option>${esc(g)}</option>`).join('')}</select>
-      <input class="entrada" data-nombre maxlength="60" placeholder="Nombre" autocomplete="off" aria-label="Nombre"><button type="button" class="try-quitar" data-quitar-fila aria-label="Quitar">×</button></div>`;
-    const listaTry = k => $$(`[data-filas="${k}"] .try-fila`, f).map(x => ({ grado: $('[data-grado]', x).value, nombre: $('[data-nombre]', x).value.replace(/\s+/g, ' ').trim() })).filter(x => x.grado || x.nombre);
-    ['pasaron', 'no_pasaron'].forEach(k => { $(`[data-filas="${k}"]`, f).innerHTML = filaTry(); });
-    $('#campo-try').onclick = ev => {
-      const mas = ev.target.closest('[data-mas]'), q = ev.target.closest('[data-quitar-fila]');
-      if (mas) { const c = $(`[data-filas="${mas.dataset.mas}"]`, f); c.insertAdjacentHTML('beforeend', filaTry()); $('[data-grado]', c.lastElementChild).focus(); }
-      if (q) { const c = q.closest('[data-filas]'); q.closest('.try-fila').remove(); if (!c.children.length) c.innerHTML = filaTry(); }
+    /* Resultado de la try: Try 21st y Try BU (rango y nombre de pasaron / no pasaron) o especialización (nº, nombre y Discord de quienes ingresaron) */
+    const esTryEsp = () => f.tipo.value === 'try_esp';
+    const CAMPOS_TRY = {
+      rango: { listas: [['pasaron', 'Pasaron'], ['no_pasaron', 'No pasaron <small class="tenue">(opcional)</small>']], campos: ['grado', 'nombre'] },
+      esp: { listas: [['pasaron', 'Ingresaron']], campos: ['numero', 'nombre', 'discord'] },
     };
+    const CAMPO_TRY = {
+      grado: `<select class="entrada" data-c="grado" aria-label="Rango"><option value="">Rango</option>${RANGOS_LEGION.map(g => `<option>${esc(g)}</option>`).join('')}</select>`,
+      numero: '<input class="entrada" data-c="numero" maxlength="8" inputmode="numeric" placeholder="Nº" autocomplete="off" aria-label="Número">',
+      nombre: '<input class="entrada" data-c="nombre" maxlength="60" placeholder="Nombre" autocomplete="off" aria-label="Nombre">',
+      discord: '<input class="entrada" data-c="discord" maxlength="60" placeholder="Discord" autocomplete="off" aria-label="Discord">',
+    };
+    let modoTry = '', resTry = {};
+    const filaTry = k => $(`[data-lista="${k}"] .try-fila`, f);
+    const leerFila = k => { const o = {}; CAMPOS_TRY[modoTry].campos.forEach(c => { o[c] = $(`[data-c="${c}"]`, filaTry(k)).value.replace(/`/g, '').replace(/\s+/g, ' ').trim(); }); return o; };
+    const filaVacia = o => !Object.values(o).some(Boolean);
+    const nadie = () => !!$('#try-nadie', f)?.checked;
+    // Lo agregado más lo que quedó escrito sin tocar el +
+    const listaTry = k => { if (!resTry[k] || nadie()) return []; const o = leerFila(k); return filaVacia(o) ? [...resTry[k]] : [...resTry[k], o]; };
+    function pintarTry() {
+      const modo = esTryEsp() ? 'esp' : conResultado() ? 'rango' : '';
+      $('#campo-try').hidden = !modo;
+      if (modo === modoTry) return;
+      modoTry = modo; resTry = {};
+      const c = CAMPOS_TRY[modo];
+      $('#try-cols').innerHTML = !c ? '' : c.listas.map(([k, t]) => { resTry[k] = [];
+        return `<div class="try-lista ${k}" data-lista="${k}"><div class="try-cab"><i></i>${t}</div><div class="try-chips" hidden></div>
+          <div class="try-fila ${modo}">${c.campos.map(x => CAMPO_TRY[x]).join('')}<button type="button" class="btn chico" data-mas aria-label="Agregar" title="Agregar">+</button></div></div>`; }).join('')
+        + (modo === 'esp' ? '<label class="try-nadie"><input type="checkbox" id="try-nadie"> No ingresó nadie</label>' : '');
+    }
+    function pintarChipsTry(k) {
+      const c = $(`[data-lista="${k}"] .try-chips`, f);
+      c.hidden = !resTry[k].length;
+      c.innerHTML = resTry[k].map((x, i) => `<span class="chip-acomp"><strong>${esc(x.grado || x.numero)}</strong> ${esc(x.nombre)}${x.discord ? ` <small>${esc(x.discord)}</small>` : ''}<button type="button" data-quitar-try="${i}" aria-label="Quitar a ${esc(x.nombre)}">×</button></span>`).join('');
+    }
+    function agregarTry(k) {
+      const o = leerFila(k), error = errorPersona(o) || (repetido([...listaTry('pasaron'), ...listaTry('no_pasaron')]) ? `${o.nombre} ya está en la lista.` : '');
+      if (error) return aviso(error, 'error');
+      resTry[k].push(o);
+      $$('[data-c]', filaTry(k)).forEach(x => { x.value = ''; });
+      pintarChipsTry(k); $('[data-c]', filaTry(k)).focus(); pintarInforme();
+    }
+    $('#campo-try').onclick = ev => {
+      const k = ev.target.closest('[data-lista]')?.dataset.lista, q = ev.target.closest('[data-quitar-try]');
+      if (ev.target.closest('[data-mas]')) agregarTry(k);
+      else if (q) { resTry[k].splice(+q.dataset.quitarTry, 1); pintarChipsTry(k); pintarInforme(); }
+    };
+    $('#campo-try').onkeydown = ev => {
+      const c = ev.target.closest('[data-c]'); if (ev.key !== 'Enter' || !c) return;
+      ev.preventDefault(); agregarTry(c.closest('[data-lista]').dataset.lista);
+    };
+    $('#campo-try').onchange = ev => { if (ev.target.id === 'try-nadie') $('[data-lista="pasaron"]', f).hidden = ev.target.checked; };
+    function errorPersona(o) {
+      if (!planoNombre(o.nombre)) return 'Falta un nombre en el resultado de la try.';
+      if (modoTry === 'rango') return o.grado ? '' : `Falta el rango de ${o.nombre} en el resultado de la try.`;
+      if (!/^\d{1,8}$/.test(o.numero)) return `Falta el número de ${o.nombre} (solo cifras).`;
+      return o.discord ? '' : `Falta el Discord de ${o.nombre}.`;
+    }
+    const repetido = todos => todos.find((x, i) => planoNombre(x.nombre) && todos.findIndex(y => planoNombre(y.nombre) === planoNombre(x.nombre)) !== i);
     // Qué está mal en el resultado ('' si está bien)
     function errorTry() {
       const todos = [...listaTry('pasaron'), ...listaTry('no_pasaron')];
-      if (!todos.length) return 'Poné quiénes pasaron la try (rango y nombre).';
-      const mal = todos.find(x => !x.grado || !planoNombre(x.nombre));
-      if (mal) return mal.grado ? 'Falta un nombre en el resultado de la try.' : `Falta el rango de ${mal.nombre} en el resultado de la try.`;
-      const rep = todos.find((x, i) => todos.findIndex(y => planoNombre(y.nombre) === planoNombre(x.nombre)) !== i);
-      return rep ? `${rep.nombre} está repetido en el resultado de la try.` : '';
+      if (!todos.length) return nadie() ? '' : modoTry === 'esp' ? 'Poné quiénes ingresaron (número, nombre y Discord).' : 'Poné quiénes pasaron la try (rango y nombre).';
+      const mal = todos.map(errorPersona).find(Boolean), rep = repetido(todos);
+      return mal || (rep ? `${rep.nombre} está repetido en el resultado de la try.` : '');
     }
+
+    /* Informe de la try de especialización: la web lo arma y lo copia; recién ahí se habilita el link */
+    let informe = '';                   // el último que se copió
+    const faltaInforme = () => !f.especializacion.value ? 'Elegí la especialización.' : !f.fecha.value ? 'Poné la fecha.' : !f.staff.value.trim() ? 'Poné el staff.' : errorTry();
+    function textoInforme() {
+      const [a, m, d] = f.fecha.value.split('-'), linea = '―――――――';
+      return [`**「Legión: 21st」(${SIGLA_ESP[f.especializacion.value]}) **  `, linea, `**__Dia y Fecha:__ ** \`${d}/${m}/${a.slice(2)}\``, linea,
+        `**( Staff ):** ${f.staff.value.replace(/\s+/g, ' ').trim()}`, linea, '- **Ingresaron**:',
+        ...(nadie() ? ['> Nadie'] : listaTry('pasaron').map(x => `> ${x.numero} ${x.nombre}  \`(DS: ${x.discord} )\``)), linea,
+        `_**Observación o Aclaración:**_ ${f.notas.value.trim() || 'Ninguna'}`].join('\n');
+    }
+    const informeAlDia = () => !!informe && !faltaInforme() && informe === textoInforme();
+    function pintarInforme() {
+      const t = esTryEsp(), falta = t ? faltaInforme() : '', listo = t && informeAlDia();
+      const b = $('#btn-informe');
+      b.hidden = !t; b.disabled = !!falta; b.textContent = listo ? 'Copiar de nuevo' : 'Generar informe'; b.classList.toggle('primario', !falta && !listo);
+      f.link.readOnly = t && !listo;
+      f.link.placeholder = t && !listo ? 'Primero generá el informe' : 'https://discord.com/channels/…';
+      f.link.classList.toggle('bloqueado', t && !listo);
+      $('#nota-informe').textContent = !t ? '' : listo ? 'Informe copiado: pegalo en Discord, copiá el enlace del mensaje y ponelo acá.'
+        : falta ? `Para generarlo: ${falta}` : informe ? 'Cambiaste datos: generalo de nuevo y actualizá el mensaje de Discord.' : '';
+      if (!listo) $('#texto-informe').hidden = true;
+    }
+    $('#btn-informe').onclick = async () => {
+      informe = textoInforme();
+      const ta = $('#texto-informe');
+      try { await navigator.clipboard.writeText(informe); aviso('Informe copiado. Pegalo en Discord.'); ta.hidden = true; pintarInforme(); }
+      catch { pintarInforme(); ta.value = informe; ta.hidden = false; ta.select(); $('#nota-informe').textContent = 'No se pudo copiar solo: copialo de acá, pegalo en Discord y poné arriba el enlace del mensaje.'; }
+    };
+    f.addEventListener('input', () => pintarInforme());
+    f.addEventListener('change', () => pintarInforme());
     const etiquetaAyud = m => `${m.grado} ${m.nombre}`;
     const candidatosAyud = () => candidatos.filter(m => CATS_FORMULARIO.includes(m.categoria) && !seleccion.includes(m.id) && !ayudantes.includes(m.id));
     function pintarAyudantes() {
@@ -2210,26 +2291,26 @@ async function vistaActividad(cont) {
       const ids = elegidos();
       const max = maxAcomp();
       const tTry = esTry();
-      $('#campo-acomp').classList.toggle('deshabilitado', tTry);
+      $('#campo-acomp').hidden = tTry;
       $('#titulo-acomp').textContent = esTryBU() ? '¿Con quién la organizaste? (co-organizador)'
         : f.tipo.value === 'ent_bu' ? '¿Con quién lo diste? (co-entrenador)' : '¿Con quién la hiciste?';
       $('#campo-ayud').hidden = !esTryBU();
-      $('#campo-try').hidden = !conResultado();
+      pintarTry();
+      $('#titulo-notas').textContent = esTryEsp() ? 'Observación o aclaración' : 'Notas';
       if (esTryBU()) { const [a, m] = (f.fecha.value || hoyISO).split('-').map(Number); $('#nota-try').textContent = `Al enviar, quienes pasaron se agregan a la planilla de Actividad BU de ${MESES[m - 1]} ${a}.`; }
       else $('#nota-try').textContent = '';
       for (let i = ayudantes.length - 1; i >= 0; i--) if (seleccion.includes(ayudantes[i])) ayudantes.splice(i, 1);
       pintarAyudantes();
-      buscar.disabled = tTry;
-      buscar.placeholder = tTry ? 'En las trys no se marca a nadie más' : 'Escribí un nombre, rango o Discord…';
-      $('#limite-acomp').textContent = tTry ? '(no disponible en las trys)' : esCapElite()
+      $('#limite-acomp').textContent = esCapElite()
         ? `(opcional · hasta ${max} élites más)` : `(opcional · hasta ${max} persona${max === 1 ? '' : 's'} más)`;
       const tEsp = f.tipo.value === 'try_esp';
-      $('#campo-esp').hidden = !tEsp;
+      $('#fila-esp').hidden = !tEsp;
       f.especializacion.required = tEsp;
       f.especializacion.disabled = tEsp && !eligeLibre;
       if (tEsp && !f.especializacion.value && miEsp) f.especializacion.value = miEsp;
-      $('#ayuda-esp').textContent = !tEsp ? '' : yo.categoria === 'comandantes' ? '(como comandante podés elegir cualquiera)'
+      $('#ayuda-esp').textContent = !tEsp ? '' : yo.categoria === 'comandantes' ? ''
         : miEsp ? '(solo la de tu élite)' : '';
+      pintarInforme();
       const yoNoElite = esCapElite() && !ELITES[yo.elite];
       $('#btn-enviar-act').disabled = yoNoElite;
       $('#aviso-act').innerHTML = yoNoElite ? 'Para registrar una Capacitación élite tenés que tener una élite asignada en el sistema.' : '';
@@ -2261,16 +2342,17 @@ async function vistaActividad(cont) {
       ev.preventDefault();
       if (!f.tipo.value) return aviso('Elegí qué actividad hiciste.', 'error');
       const link = f.link.value.trim();
-      if (!/^https:\/\/([a-z]+\.)?(discord\.com|discordapp\.com)\//i.test(link)) return aviso('El link tiene que ser un enlace de Discord (https://discord.com/…).', 'error');
-      const error = conResultado() && errorTry();
+      const error = esTryEsp() ? faltaInforme() : conResultado() && errorTry();
       if (error) return aviso(error, 'error');
+      if (esTryEsp() && !informeAlDia()) return aviso('Primero generá el informe y pegalo en Discord.', 'error');
+      if (!/^https:\/\/([a-z]+\.)?(discord\.com|discordapp\.com)\//i.test(link)) return aviso('El link tiene que ser un enlace de Discord (https://discord.com/…).', 'error');
       const btn = $('#btn-enviar-act'); btn.disabled = true;
       try {
         if (f.tipo.value === 'try_esp' && !f.especializacion.value) { aviso('Elegí de qué especialización fue la try.', 'error'); return; }
         const nueva = await api.registrarActividad({ tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, link, notas: f.notas.value.trim(),
           acompanantes: esTry() ? [] : elegidos(), especializacion: f.tipo.value === 'try_esp' ? f.especializacion.value : null,
           ayudantes: esTryBU() ? [...ayudantes] : [],
-          resultados: conResultado() ? { pasaron: listaTry('pasaron'), no_pasaron: listaTry('no_pasaron') } : null });
+          resultados: esTryEsp() ? { staff: f.staff.value.trim(), pasaron: listaTry('pasaron') } : conResultado() ? { pasaron: listaTry('pasaron'), no_pasaron: listaTry('no_pasaron') } : null });
         mias.unshift(nueva);
         const aBU = nueva.tipo === 'try_bu' ? (nueva.resultados?.pasaron || []).filter(x => x.nuevo).length : 0;
         aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.${aBU ? ` ${plural(aBU, 'persona agregada', 'personas agregadas')} a Actividad BU.` : ''}`);
@@ -2293,7 +2375,7 @@ async function vistaActividad(cont) {
         <div class="mia-cab"><strong>${esc(tipoDe(a.tipo)?.nombre || a.tipo)}${a.especializacion ? ` · ${esc(ESPECIALIZACIONES_TRY[a.especializacion] || a.especializacion)}` : ''}</strong>
           <span class="tenue">${cuando}${a.hora ? ` · ${esc(a.hora)}` : ''}</span></div>
         ${con.length ? `<div class="mia-con">Con ${con.map(id => esc(etiquetaMiembro(id))).join(', ')}</div>` : ''}
-        ${a.resultados?.pasaron?.length ? `<div class="mia-con">Pasaron: ${esc(textoResultado(a.resultados.pasaron))}</div>` : ''}
+        ${a.resultados?.pasaron?.length ? `<div class="mia-con">${a.tipo === 'try_esp' ? 'Ingresaron' : 'Pasaron'}: ${esc(textoResultado(a.resultados.pasaron))}</div>` : ''}
         ${a.resultados?.no_pasaron?.length ? `<div class="mia-con">No pasaron: ${esc(textoResultado(a.resultados.no_pasaron))}</div>` : ''}
         <div class="mia-pie"><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Informe ↗</a>
           ${min ? `<span class="mia-tiempo">Podés anularla ${min < 1 ? 'menos de 1 min más' : `${Math.ceil(min)} min más`}</span>` : a.autor_perfil !== estado.perfil.id ? `<span class="tenue">La cargó ${esc(etiquetaMiembro(a.autor_miembro))}</span>` : ''}
@@ -3168,8 +3250,9 @@ async function vistaRevision(cont) {
       ${dato('Cargada por', a.autor_miembro ? esc(etiqueta(a.autor_miembro)) : '—')}
       ${dato('Con', lista(acomp))}
       ${(a.ayudantes || []).length ? dato('Ayudantes', lista(a.ayudantes)) : ''}
-      ${a.resultados?.pasaron?.length ? dato('Pasaron la try', esc(textoResultado(a.resultados.pasaron))) : ''}
+      ${a.resultados?.pasaron?.length ? dato(a.tipo === 'try_esp' ? 'Ingresaron' : 'Pasaron la try', esc(textoResultado(a.resultados.pasaron))) : ''}
       ${a.resultados?.no_pasaron?.length ? dato('No pasaron', esc(textoResultado(a.resultados.no_pasaron))) : ''}
+      ${a.resultados?.staff ? dato('Staff', esc(a.resultados.staff)) : ''}
       ${a.notas ? dato('Notas', `<span style="white-space:pre-wrap">${esc(a.notas)}</span>`) : ''}
       ${dato('Registrada el', a.creado_en ? esc(new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })) : '—')}
       ${a.rechazada ? dato('Motivo del rechazo', a.rechazo_motivo ? esc(a.rechazo_motivo) : '<span class="tenue">Sin motivo</span>') : ''}
