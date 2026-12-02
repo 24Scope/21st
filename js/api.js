@@ -185,7 +185,7 @@ function crearApiSupabase() {
         p_ayudantes: a.ayudantes || [], p_resultados: a.resultados || null }));
     },
     async registrarTrys(a) {
-      return ok(await sb.rpc('registrar_trys', { p_tipo: a.tipo, p_fecha: a.fecha, p_hora: a.hora || '', p_notas: a.notas || '',
+      return ok(await sb.rpc('registrar_trys', { p_tipo: a.tipo, p_fecha: a.fecha, p_hora: a.hora || '', p_notas: '',
         p_especializacion: a.especializacion || null, p_items: a.items }));
     },
     async anularActividad(id) { return ok(await sb.rpc('anular_actividad', { p_id: id })); },

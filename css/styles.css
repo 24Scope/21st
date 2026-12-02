@@ -1177,7 +1177,11 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .link-quien { flex: 0 0 130px; align-self: center; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-quien[hidden] { display: none; }
 @media (max-width: 700px) { .link-informe { flex-wrap: wrap; } .link-quien { flex-basis: 100%; } }
-.link-informe { display: flex; gap: 8px; }
+.link-informe { display: flex; flex-wrap: wrap; gap: 8px; }
+.link-informe:has([data-obs]) { padding-bottom: 8px; border-bottom: 1px solid var(--borde); }
+.link-informe:has([data-obs]):last-child { padding-bottom: 0; border-bottom: 0; }
+.link-informe:has([data-obs]) .link-quien:not([hidden]) { flex-basis: 100%; }
+.link-informe input[data-obs] { flex: 1 1 100%; }
 .link-informe input { flex: 1; min-width: 0; }
 .link-informe .btn { flex: none; }
 .campo input.bloqueado { opacity: .6; cursor: not-allowed; background: var(--superficie-2); }

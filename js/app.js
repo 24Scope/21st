@@ -2082,7 +2082,6 @@ async function vistaActividad(cont) {
           <datalist id="lista-ayud"></datalist>
         </div>
         <div class="try-res" id="campo-try" hidden><div class="try-cols" id="try-cols"></div><p class="try-nota" id="nota-try"></p></div>
-        <label class="campo"><span><span id="titulo-notas">Notas</span> <small class="tenue">(opcional)</small></span><textarea name="notas" maxlength="500" style="min-height:56px"></textarea></label>
         <div class="campo"><span id="titulo-link">Link del informe en Discord</span>
           <div class="links-informe" id="links-informe"></div>
           <p class="try-nota" id="nota-informe"></p>
@@ -2172,7 +2171,7 @@ async function vistaActividad(cont) {
     /* Informes de las trys: la web los arma y los copia; recién ahí se habilita el link de cada uno */
     const CANAL_INFORMES = 'https://discord.com/channels/656914030073610282/657356592894705695';
     const estadoInf = new Map();        // uid → { informe: el último que se copió, link }
-    const inf = uid => { if (!estadoInf.has(uid)) estadoInf.set(uid, { informe: '', link: '' }); return estadoInf.get(uid); };
+    const inf = uid => { if (!estadoInf.has(uid)) estadoInf.set(uid, { informe: '', link: '', obs: '' }); return estadoInf.get(uid); };
     const itemsInforme = () => { const p = individual() ? todosTry() : []; return p.length ? p : [{ uid: 'u' }]; };
     const faltaInforme = () => esTryEsp() && !f.especializacion.value ? 'Elegí la especialización.' : !f.fecha.value ? 'Poné la fecha.' : !f.staff.value.trim() ? 'Poné el staff.' : errorTry();
     function textoInforme(p) {
@@ -2189,7 +2188,7 @@ async function vistaActividad(cont) {
       const quien = `> ${p.grado ? p.grado + ' ' : ''}${p.nombre}${p.discord ? `  \`(DS: ${p.discord} )\`` : ''}`, entro = p.lista === 'pasaron';
       const quienes = [entro ? '- **Ingresaron**:' : '- **No Ingresaron**:', quien];
       return [esTryEsp() ? `**「Legión: 21st」(${SIGLA_ESP[f.especializacion.value]}) **  ` : '**「Legión: 21st」**', linea, `**__Dia y Fecha:__ ** ${dia}`, linea,
-        `**( Staff ):** ${staff}`, linea, ...quienes, linea, `_**Observación o Aclaración:**_ ${f.notas.value.trim() || 'Ninguna'}`].join('\n');
+        `**( Staff ):** ${staff}`, linea, ...quienes, linea, `_**Observación o Aclaración:**_ ${inf(p.uid).obs.replace(/\s+/g, ' ').trim() || 'Ninguna'}`].join('\n');
     }
     const informeAlDia = p => { const t = inf(p.uid).informe; return !!t && !faltaInforme() && t === textoInforme(p); };
     let firmaLinks = '', vecesPintadas = 1;
@@ -2199,6 +2198,7 @@ async function vistaActividad(cont) {
       if (firma !== firmaLinks) {
         firmaLinks = firma;
         c.innerHTML = items.map(x => `<div class="link-informe" data-uid="${x.uid}"><span class="link-quien" hidden></span>
+          ${individual() ? `<input data-obs maxlength="500" class="entrada" placeholder="Observación o aclaración (opcional)" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}">` : ''}
           <input type="url" data-link required class="mono" aria-label="Link del informe en Discord" value="${esc(inf(x.uid).link)}">
           <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button>
           <a class="btn primario" data-canal href="${CANAL_INFORMES}" target="_blank" rel="noopener" hidden>Ir al canal de Discord</a></div>`).join('');
@@ -2226,7 +2226,11 @@ async function vistaActividad(cont) {
       try { await navigator.clipboard.writeText(txt); aviso(`Informe${x.nombre ? ` de ${x.nombre}` : ''} copiado. Tocá "Ir al canal de Discord" y pegalo con Ctrl+V.`); ta.hidden = true; pintarInforme(); }
       catch { pintarInforme(); ta.value = txt; ta.hidden = false; ta.select(); $('#nota-informe').textContent = 'No se pudo copiar solo: copialo de acá, pegalo en Discord y poné arriba el enlace del mensaje.'; }
     };
-    $('#links-informe').oninput = ev => { const l = ev.target.closest('[data-link]'); if (l) inf(l.closest('[data-uid]').dataset.uid).link = l.value.trim(); };
+    $('#links-informe').oninput = ev => {
+      const l = ev.target.closest('[data-link]'), o = ev.target.closest('[data-obs]');
+      if (l) inf(l.closest('[data-uid]').dataset.uid).link = l.value.trim();
+      if (o) { inf(o.closest('[data-uid]').dataset.uid).obs = o.value; pintarInforme(); }
+    };
     f.addEventListener('input', () => pintarInforme());
     f.addEventListener('change', () => pintarInforme());
     const etiquetaAyud = m => `${m.grado} ${m.nombre}`;
@@ -2325,7 +2329,6 @@ async function vistaActividad(cont) {
         : f.tipo.value === 'ent_bu' ? '¿Con quién lo diste? (co-entrenador)' : '¿Con quién la hiciste?';
       $('#campo-ayud').hidden = !esTryBU();
       pintarTry();
-      $('#titulo-notas').textContent = individual() ? 'Observación o aclaración' : 'Notas';
       if (esTryBU()) { const [a, m] = (f.fecha.value || hoyISO).split('-').map(Number); $('#nota-try').textContent = `Al enviar, quienes ingresaron se agregan a la planilla de Actividad BU de ${MESES[m - 1]} ${a}.`; }
       else $('#nota-try').textContent = '';
       for (let i = ayudantes.length - 1; i >= 0; i--) if (seleccion.includes(ayudantes[i])) ayudantes.splice(i, 1);
@@ -2381,10 +2384,10 @@ async function vistaActividad(cont) {
       const btn = $('#btn-enviar-act'); btn.disabled = true;
       try {
         if (f.tipo.value === 'try_esp' && !f.especializacion.value) { aviso('Elegí de qué especialización fue la try.', 'error'); return; }
-        const staff = f.staff.value.trim(), comun = { tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, notas: f.notas.value.trim() };
+        const staff = f.staff.value.trim(), comun = { tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, notas: '' };
         if (individual()) {
           const nuevas = await api.registrarTrys({ ...comun, especializacion: esTryEsp() ? f.especializacion.value : null,
-            items: items.map((x, i) => ({ link: links[i], resultados: { staff, pasaron: [], no_pasaron: [], [x.lista]: [limpio(x)] } })) });
+            items: items.map((x, i) => ({ link: links[i], notas: inf(x.uid).obs.trim(), resultados: { staff, pasaron: [], no_pasaron: [], [x.lista]: [limpio(x)] } })) });
           mias.unshift(...nuevas);
           aviso(nuevas.length === 1 ? `Actividad registrada: ${tipoDe(nuevas[0].tipo)?.nombre}.` : `Se registraron ${nuevas.length} actividades: ${tipoDe(nuevas[0].tipo)?.nombre}.`);
           pintarFormulario(); pintarMias(); return;
@@ -2445,7 +2448,9 @@ async function vistaActividad(cont) {
 }
 
 /* ============================================================ PERFIL DE UN MIEMBRO */
-const MINUTOS_ANULAR = 10;   // igual que en la función anular_actividad de la base
+const MINUTOS_ANULAR = 10;
+// Lo único que cuenta como actividad en el total de Revisión de actividad (las trys de 21st y de especialización no)
+const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', 'minirol'];   // igual que en la función anular_actividad de la base
 // Totales del resumen mensual: cada uno suma estas columnas en estos registros
 const TOTALES_PERFIL = [
   { titulo: 'Actividad total', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
@@ -3192,6 +3197,7 @@ async function vistaRevision(cont) {
 
   const vigentes = () => actividades.filter(a => !a.anulada);
   const actsDe = id => vigentes().filter(a => (a.participantes || []).includes(id));
+  const computan = acts => acts.filter(a => TIPOS_QUE_COMPUTAN.includes(a.tipo));
   const rechazadasDe = id => actividades.filter(a => a.rechazada && (a.participantes || []).includes(id));
   const inactDe = id => inactividades.filter(x => x.miembro_id === id && !x.cancelada);
   const tipoNombre = id => tipos.find(t => t.id === id)?.nombre || id;
@@ -3215,7 +3221,7 @@ async function vistaRevision(cont) {
     $('#rev-miembros').innerHTML = grupos.length ? grupos.map(g => `
       <div class="rev-grupo">${esc(g.titulo)} <span>${g.lista.filter(m => revisados.has(m.id)).length}/${g.lista.length} revisados</span></div>
       ${g.lista.map(m => {
-        const n = actsDe(m.id).length, inac = inactDe(m.id).length, rev = revisados.has(m.id);
+        const n = computan(actsDe(m.id)).length, inac = inactDe(m.id).length, rev = revisados.has(m.id);
         return `<div class="rev-item ${m.id === seleccion ? 'activo' : ''} ${n ? '' : 'cero'} ${rev ? 'revisado' : ''}" data-id="${m.id}" role="button">
           ${puedeRevisar ? `<button class="rev-check" data-revisar="${m.id}" title="${rev ? 'Desmarcar como revisado' : 'Marcar como revisado'}" aria-pressed="${rev}">${rev ? '✓' : ''}</button>`
             : `<span class="rev-check solo" title="${rev ? 'Revisado' : 'Sin revisar'}">${rev ? '✓' : ''}</span>`}
@@ -3249,7 +3255,7 @@ async function vistaRevision(cont) {
     const porTipo = {};
     for (const a of acts) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
     const ordenTipos = Object.keys(porTipo).sort((a, b) => (tipos.find(t => t.id === a)?.orden ?? 99) - (tipos.find(t => t.id === b)?.orden ?? 99));
-    const inacs = inactDe(m.id), rev = revisados.has(m.id);
+    const inacs = inactDe(m.id), rev = revisados.has(m.id), nReal = computan(acts).length;
     det.innerHTML = `
       <div class="rev-cab">
         <div class="perfil-avatar rev-avatar">${esc((m.nombre || '?').charAt(0).toUpperCase())}</div>
@@ -3261,9 +3267,10 @@ async function vistaRevision(cont) {
         <a class="btn chico" href="#/perfil?id=${m.id}">Perfil →</a>
       </div>
       <div class="rev-total">
-        <div class="rev-total-izq"><span class="rev-total-n">${acts.length}</span>
-          <span class="dato-etiqueta">actividad${acts.length === 1 ? '' : 'es'}<br>en ${esc(txtPeriodo())}</span></div>
-        <div class="rev-total-tipos">${ordenTipos.length ? ordenTipos.map(t => `<span>${esc(tipoNombre(t))} <b>${porTipo[t]}</b></span>`).join('') : '<span class="tenue">Sin actividades</span>'}</div>
+        <div class="rev-total-izq"><span class="rev-total-n">${nReal}</span>
+          <span class="dato-etiqueta">actividad${nReal === 1 ? '' : 'es'}<br>en ${esc(txtPeriodo())}</span></div>
+        <div class="rev-total-tipos">${ordenTipos.length ? ordenTipos.map(t => TIPOS_QUE_COMPUTAN.includes(t) ? `<span>${esc(tipoNombre(t))} <b>${porTipo[t]}</b></span>`
+          : `<span class="tenue" title="No suma en la actividad total">${esc(tipoNombre(t))} <b>${porTipo[t]}</b> · no cuenta</span>`).join('') : '<span class="tenue">Sin actividades</span>'}</div>
       </div>
       ${puedeRevisar ? `<button class="btn ${rev ? '' : 'primario'} rev-marcar" data-revisar="${m.id}">${rev ? '✓ Revisado · desmarcar' : 'Marcar como revisado'}</button>`
         : rev ? '<p class="txt-ok" style="margin:0 0 10px">✓ Revisado</p>' : ''}
@@ -3292,7 +3299,7 @@ async function vistaRevision(cont) {
       ${a.resultados?.pasaron?.length ? dato('Ingresaron', esc(textoResultado(a.resultados.pasaron))) : ''}
       ${a.resultados?.no_pasaron?.length ? dato('No ingresaron', esc(textoResultado(a.resultados.no_pasaron))) : ''}
       ${a.resultados?.staff ? dato('Staff', esc(a.resultados.staff)) : ''}
-      ${a.notas ? dato('Notas', `<span style="white-space:pre-wrap">${esc(a.notas)}</span>`) : ''}
+      ${a.notas ? dato(a.tipo.startsWith('try_') ? 'Observación' : 'Notas', `<span style="white-space:pre-wrap">${esc(a.notas)}</span>`) : ''}
       ${dato('Registrada el', a.creado_en ? esc(new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })) : '—')}
       ${a.rechazada ? dato('Motivo del rechazo', a.rechazo_motivo ? esc(a.rechazo_motivo) : '<span class="tenue">Sin motivo</span>') : ''}
       <div class="rev-panel-acc">
