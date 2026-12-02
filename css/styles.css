@@ -1167,11 +1167,14 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .try-cab small { font-weight: 400; }
 .try-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .try-fila { display: grid; grid-template-columns: 92px minmax(0, 1fr) 32px; gap: 6px; }
-.try-fila.esp { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) 32px; }
-.try-lista:has(.try-fila.esp) { max-width: 440px; flex-basis: 320px; }
+.try-fila.ind { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) 32px; }
+.try-lista:has(.try-fila.ind) { max-width: 440px; flex: 0 1 440px; }
 .try-fila .entrada { width: 100%; min-width: 0; height: 32px; padding: 0 8px; font-size: 13px; }
 .try-fila .btn { height: 32px; padding: 0; justify-content: center; }
-.try-nadie { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--texto-2); cursor: pointer; }
+.links-informe { display: grid; gap: 8px; }
+.link-quien { flex: 0 0 130px; align-self: center; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-quien[hidden] { display: none; }
+@media (max-width: 700px) { .link-informe { flex-wrap: wrap; } .link-quien { flex-basis: 100%; } }
 .link-informe { display: flex; gap: 8px; }
 .link-informe input { flex: 1; min-width: 0; }
 .link-informe .btn { flex: none; }

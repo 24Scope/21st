@@ -184,6 +184,10 @@ function crearApiSupabase() {
         p_link: a.link, p_notas: a.notas || '', p_acompanantes: a.acompanantes || [], p_especializacion: a.especializacion || null,
         p_ayudantes: a.ayudantes || [], p_resultados: a.resultados || null }));
     },
+    async registrarTrys(a) {
+      return ok(await sb.rpc('registrar_trys', { p_tipo: a.tipo, p_fecha: a.fecha, p_hora: a.hora || '', p_notas: a.notas || '',
+        p_especializacion: a.especializacion || null, p_items: a.items }));
+    },
     async anularActividad(id) { return ok(await sb.rpc('anular_actividad', { p_id: id })); },
     // ---- Avisos de inactividad
     async listarInactividades() { return ok(await sb.from('inactividades').select('*').order('desde', { ascending: false })); },
@@ -544,6 +548,7 @@ function crearApiDemo() {
     async listarRegistrosMiembro(mid) { return leer().registros.filter(r => r.miembro_id == mid); },
     async listarActividadesMiembro() { return []; },
     async registrarActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
+    async registrarTrys() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async anularActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async vincularMiembro(uid, miembroId) {
       const db = leer(); exigirAdmin(db);
