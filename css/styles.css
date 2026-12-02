@@ -1079,3 +1079,30 @@ body.ordenando .barra-superior::after { width: 100%; }
 .regl-nota { padding: 8px 12px; border-left: 2px solid var(--borde-fuerte); color: var(--texto-2); }
 .texto-reglamento .bloque-codigo { margin: 6px 0 10px; }
 @media (max-width: 1000px) { .regl-layout { grid-template-columns: 1fr; } .regl-indice { position: static; } }
+
+/* Ascensos: glosario de títulos */
+.asc-glosario { margin: 0 0 14px; font-size: 13px; }
+.asc-glosario summary { cursor: pointer; color: var(--acento-texto); }
+.asc-glosario .envoltorio-tabla { margin-top: 8px; max-width: 100%; overflow-x: auto; }
+/* Cambios de nombre */
+.nom-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.nom-grupos { display: grid; gap: 18px; min-width: 0; }
+.nom-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.nom-cab h3, .nom-historial h3 { margin: 0; }
+.nom-cab .tenue { font-size: 13px; }
+.nom-cab .entrada { width: 260px; max-width: 100%; }
+.nom-lista { max-height: 360px; overflow-y: auto; border: 1px solid var(--borde); border-radius: 8px; }
+.nom-fila { display: flex; align-items: center; gap: 10px; padding: 7px 12px; min-height: 44px; border-bottom: 1px solid var(--borde); }
+.nom-fila:last-child { border-bottom: 0; }
+.nom-fila:hover { background: var(--superficie-2); }
+.nom-rango { flex: none; width: 52px; font-size: 12.5px; font-weight: 700; color: var(--acento-texto); }
+.nom-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nom-form { display: flex; gap: 8px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.nom-form .entrada { flex: 1; min-width: 140px; }
+.nom-historial #nom-cambios { margin-top: 8px; max-height: 780px; overflow-y: auto; }
+.nom-cambio { padding: 8px 0; border-bottom: 1px solid var(--borde); font-size: 13.5px; overflow-wrap: anywhere; }
+.nom-cambio:last-child { border-bottom: 0; }
+.nom-cambio s { color: var(--texto-3); }
+@media (max-width: 1000px) { .nom-layout { grid-template-columns: minmax(0, 1fr); } }
+.ascensos { grid-template-columns: minmax(0, 1fr); }
+.tabla-vista td.asc-en { white-space: normal; }

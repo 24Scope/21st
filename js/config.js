@@ -229,6 +229,7 @@ const SECCIONES = [
   { id: 'elites',       titulo: 'Actividad Élites',                  icono: '▲', grupo: 'Oficialidad',  rangoMinimo: 1 },
   { id: 'bu',           titulo: 'Actividad BU',                      icono: '⬢', grupo: 'Oficialidad',  rangoMinimo: 1 },
   { id: 'ascensos',     titulo: 'Ascensos de tropas',                icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 1 },
+  { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 1 },
   // Ocultas por ahora (oculta: true). Para volver a mostrarlas, sacá "oculta: true".
   { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 1, oculta: true },
   { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 1, oculta: true },

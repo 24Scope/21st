@@ -18,6 +18,7 @@ const ICONOS_MENU = {
   elites:       '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   bu:           '<path d="M9 2.5C4.3 4.6 4 11.2 9.6 14.2"/><path d="M15 2.5c4.7 2.1 5 8.7-.6 11.7"/><path d="M12 4.5c-1.9 3.2-1.9 8.3 0 12.8 1.9-4.5 1.9-9.6 0-12.8z"/><path d="M10.2 18.6c-3.6.1-6.4-1.5-7.9-4.4M13.8 18.6c3.6.1 6.4-1.5 7.9-4.4"/><path d="M10.8 21.3c-3 .1-5.4-.8-7-2.5M13.2 21.3c3 .1 5.4-.8 7-2.5"/>',
   ascensos:     '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/><path d="M5 20h14"/>',
+  nombres:      '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4M13 20h7"/>',
   soldados:     '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>',
   cabos:        '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>',
   miembros:     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 15.2c2 .6 3.2 2.2 3.7 4.8"/>',
@@ -291,7 +292,7 @@ function navegar() {
   zona.replaceChildren(cont);
   zona.scrollTop = 0;
 
-  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, ascensos: vistaAscensos, revision: vistaRevision, escalafon: vistaEscalafon, anuncios: vistaAnuncios };
+  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, ascensos: vistaAscensos, revision: vistaRevision, nombres: vistaNombres, escalafon: vistaEscalafon, anuncios: vistaAnuncios };
   const vista = CATEGORIAS[sec.id] ? () => vistaRegistro(sec.id, cont) : vistas[sec.id];
   Promise.resolve(vista(cont)).catch(e => {
     if (!cont.isConnected) return;   // era una página que ya se dejó: su error no importa
@@ -3242,16 +3243,110 @@ async function vistaRevision(cont) {
   await cargar();
 }
 
+/* ============================================================ CAMBIOS DE NOMBRE
+   Arriba las tropas (SDO a CBOM), abajo los élites y de SGT en adelante. Las planillas (BU, etc.) apuntan a la persona,
+   así que muestran el nombre nuevo solas. La base anota cada cambio (cambios_nombre). */
+async function vistaNombres(cont) {
+  const [miembros0, tropas0, plantel, cambios0, perfiles] = await Promise.all([api.listarMiembros(), api.listarTropas(),
+    api.listarPlantelBU().catch(() => []), api.listarCambiosNombre(), api.listarPerfiles().catch(() => [])]);
+  if (!cont.isConnected) return;
+  const hoy = new Date(), idsBU = idsBUDelMes(plantel, hoy.getFullYear(), hoy.getMonth() + 1);
+  const editable = puedeEditar();
+  let cambios = cambios0;
+  const grupos = {
+    tropas: { titulo: 'Tropas', detalle: 'De SDO a CBOM', lista: ordenarMiembros(tropas0.filter(m => m.activo)), guardar: d => api.guardarTropa(d) },
+    legion: { titulo: 'Élites y Sargento en adelante', detalle: 'Miembros de la legión', lista: ordenarMiembros(miembros0.filter(m => m.activo && esDeLegion(m))), guardar: d => api.guardarMiembro(d) },
+  };
+  // Los élites que no llegan a Sargento se muestran por su especialización
+  const rango = m => ELITES[m.elite] && indiceRango(m.grado) < indiceRango(RANGO_MIN_MIEMBROS) ? m.elite : m.grado || '—';
+  const quien = uid => {
+    const p = perfiles.find(x => x.id === uid), m = p && miembros0.find(x => x.id === p.miembro_id);
+    return m ? `${m.grado} ${m.nombre}` : p?.nombre || '—';
+  };
+  cont.innerHTML = `<div class="nom-layout"><div class="nom-grupos">
+      ${Object.entries(grupos).map(([k, g]) => `<section class="tarjeta nom-grupo" data-grupo="${k}">
+        <div class="nom-cab"><div><h3>${g.titulo}</h3><span class="tenue">${g.detalle} · ${g.lista.length}</span></div>
+          <input class="entrada" type="search" placeholder="Buscar por nombre o rango…" aria-label="Buscar en ${g.titulo}"></div>
+        <div class="nom-lista"></div></section>`).join('')}
+    </div>
+    <aside class="tarjeta nom-historial"><h3>Últimos cambios</h3><div id="nom-cambios"></div></aside></div>`;
+
+  const fila = m => `<div class="nom-fila" data-id="${m.id}"><span class="nom-rango">${esc(rango(m))}</span>
+      <span class="nom-nombre">${esc(m.nombre)}${m.nombre_iconico && m.nombre_iconico !== 'No' ? ` <small class="tenue">(${esc(m.nombre_iconico)})</small>` : ''}</span>
+      ${idsBU.has(m.id) ? '<span class="etiqueta" title="Figura en Actividad BU">BU</span>' : ''}
+      ${editable ? '<button class="btn chico" data-cambiar>Cambiar nombre</button>' : ''}</div>`;
+  function pintar(k) {
+    const sec = $(`[data-grupo="${k}"]`, cont), t = normNombreAsc($('input[type=search]', sec).value);
+    const lista = grupos[k].lista.filter(m => normNombreAsc(`${rango(m)} ${m.grado} ${m.nombre} ${m.nombre_iconico || ''}`).includes(t));
+    $('.nom-lista', sec).innerHTML = lista.length ? lista.map(fila).join('') : '<div class="vacio-chico">No hay nadie con ese nombre.</div>';
+  }
+  function pintarCambios() {
+    $('#nom-cambios', cont).innerHTML = cambios.length ? cambios.slice(0, 30).map(x => `<div class="nom-cambio">
+        <div><span class="tenue">${esc(x.grado)}</span> <s>${esc(x.anterior)}</s> → <strong>${esc(x.nuevo)}</strong></div>
+        <small class="tenue">${esc(quien(x.cambiado_por))} · ${new Date(x.cambiado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>`).join('')
+      : '<div class="vacio-chico">Todavía no hay cambios.</div>';
+  }
+  for (const k of Object.keys(grupos)) {
+    const sec = $(`[data-grupo="${k}"]`, cont), g = grupos[k];
+    pintar(k);
+    $('input[type=search]', sec).oninput = () => pintar(k);
+    const lista = $('.nom-lista', sec);
+    lista.onclick = ev => {
+      const b = ev.target.closest('[data-cambiar], [data-cancelar]'); if (!b) return;
+      const f = b.closest('.nom-fila'), m = g.lista.find(x => x.id === +f.dataset.id);
+      if (b.matches('[data-cancelar]')) { f.outerHTML = fila(m); return; }
+      f.innerHTML = `<span class="nom-rango">${esc(rango(m))}</span><form class="nom-form">
+        <input class="entrada" name="nombre" value="${esc(m.nombre)}" maxlength="60" required autocomplete="off" aria-label="Nombre nuevo de ${esc(m.nombre)}">
+        <button class="btn chico primario">Guardar</button><button type="button" class="btn chico" data-cancelar>Cancelar</button></form>`;
+      $('input', f).select();
+    };
+    lista.onsubmit = async ev => {
+      ev.preventDefault();
+      const f = ev.target, m = g.lista.find(x => x.id === +f.closest('.nom-fila').dataset.id);
+      const nombre = f.elements.nombre.value.replace(/\s+/g, ' ').trim();
+      if (!nombre) return aviso('Escribí el nombre nuevo.', 'error');
+      if (nombre === m.nombre) { f.closest('.nom-fila').outerHTML = fila(m); return; }
+      const otro = [...grupos.tropas.lista, ...grupos.legion.lista].find(x => x.id !== m.id && normNombreAsc(x.nombre) === normNombreAsc(nombre));
+      if (otro && !await confirmar('Nombre repetido', `Ya está ${otro.grado} ${otro.nombre}. Con dos personas con el mismo nombre, los informes pueden quedar dudosos. ¿Cambiarlo igual?`, 'Cambiar')) return;
+      const boton = $('button', f); boton.disabled = true;
+      try {
+        const antes = m.nombre;
+        await g.guardar({ id: m.id, nombre });
+        m.nombre = nombre;
+        aviso(`${antes} ahora es ${nombre}.${idsBU.has(m.id) ? ' También en Actividad BU.' : ''}`);
+        pintar(k);
+        cambios = await api.listarCambiosNombre();
+        if (cont.isConnected) pintarCambios();
+      } catch (e) { boton.disabled = false; fallo(e); }
+    };
+  }
+  pintarCambios();
+}
+
 /* ============================================================ ASCENSOS DE TROPAS
-   1) Se pega el mensaje de cada informe tal cual (o solo la lista). La web saca el título, el tipo de actividad
-      (entrenamiento, misión, minirol, rol de PJ, capacitación) y los participantes. En cada informe se marca qué se
-      contabiliza: Soldados, Cabos o ambos (nunca Sargento en adelante).
+   1) Se pega el mensaje de cada informe tal cual. El título ("REGISTRO DE … [LUGAR | FECHA]") dice qué actividad es
+      (ver ACTIVIDADES_ASC); de ahí salen también la fecha y, de la lista, los participantes. En cada informe se marca
+      qué se contabiliza: Soldados, Cabos o ambos (nunca Sargento en adelante).
    2) Quien la cargó la guarda: queda pública "sin verificar" y cualquiera puede corregirla (juntar nombres, borrar, editar).
    3) "Verificar y guardar" la deja fija en el historial, lista para la captura de Discord. */
 const GRUPOS_ASCENSO = {
   soldados: { titulo: 'Soldados', rangos: () => CATEGORIA_POR_RANGO.soldados },
   cabos:    { titulo: 'Cabos',    rangos: () => CATEGORIA_POR_RANGO.cabos },
 };
+/* Glosario de títulos. tipo = cómo cuenta en el recuento de ascensos · bu = en qué columna de Actividad BU suma
+   Se prueban en orden: "ENTRENAMIENTO BU" antes que "ENTRENAMIENTO". */
+const ACTIVIDADES_ASC = {
+  ent_bu:     { titulo: 'Registro de Entrenamiento BU',            nombre: 'Entrenamiento BU',               tipo: 'ent', bu: 'ent_bu_part', re: /^ENTRENAMIENTO\s+(BU\b|B\.U|BLACK\s*-?\s*OUT)/ },
+  ent_21:     { titulo: 'Registro de Entrenamiento',               nombre: 'Entrenamiento 21st',             tipo: 'ent', re: /^ENTRENAMIENTO\b/ },
+  cap_asalto: { titulo: 'Registro de Capacitación Asalto',         nombre: 'Capacitación élite · Asalto',    tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?ASALTO\b/ },
+  cap_apoyo:  { titulo: 'Registro de Capacitación Apoyo',          nombre: 'Capacitación élite · Apoyo',     tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?APOYO\b/ },
+  cap_recon:  { titulo: 'Registro de Capacitación Reconocimiento', nombre: 'Capacitación élite · Reconocimiento', tipo: 'ent', re: /^CAPACITACION\s+(DE\s+)?RECON/ },
+  minirol:    { titulo: 'Registro de Minirol',                     nombre: 'Minirol',                        tipo: 'minirol', re: /^MINI\s*-?\s*ROL/ },
+  mision:     { titulo: 'Registro de Misión',                      nombre: 'Misión',                         tipo: 'mision', bu: 'misiones', re: /^MISION\b/ },
+  rol_pj:     { titulo: 'Registro de Operativo',                   nombre: 'Rol de PJ',                      tipo: 'rol_pj', re: /^OPERATIVO\b/ },
+};
+const COLUMNAS_FIJAS_ASC = ['ent', 'mision', 'minirol', 'rol_pj'];   // siempre se muestran, aunque estén en cero
+const NOMBRE_COL_BU = { misiones: 'Misiones', ent_bu_part: 'Ent. BU participante' };
 const TIPOS_INFORME_ASC = {
   ent:    { nombre: 'Entrenamiento', plural: 'Entrenamientos' },
   mision: { nombre: 'Misión',        plural: 'Misiones' },
@@ -3354,31 +3449,45 @@ function rolAscenso(t) {
   return RE_SUB_ASC.test(s) ? 'sub' : RE_LIDER_ASC.test(s) ? 'lider' : '';
 }
 
-// Tipo de actividad según un texto (el título del informe)
-// Entrenamiento: "Entrenamiento", "Ent", "Cap", "Capa", "Capacitación"
-// Rol de PJ: "RolPJ", "Rol de PJ", "Operativo" · Misión: "Misión", "Ataque" (Anaxes, SV1/SV2…) · Minirol
-// Si aparece más de una palabra, gana la que está primero en el texto.
-const PALABRAS_TIPO_ASC = [
-  ['minirol', /MINI\s*-?\s*ROL/],
-  ['rol_pj',  /\bROL(ES)?\s*(DE\s*)?PJ\b|\bOPERATIVOS?\b/],
-  ['mision',  /\bMISION(ES)?\b|\bATAQUES?\b/],
-  ['ent',     /\bENTRENAMIENTOS?\b|\bENTS?\b|\bCAPA?S?\b|\bCAPACITACION(ES)?\b/],
-];
-function tipoInformeAscenso(t) {
-  const s = sinTildesAsc(t).toUpperCase();
-  let mejor = '', pos = Infinity;
-  for (const [tipo, re] of PALABRAS_TIPO_ASC) { const m = re.exec(s); if (m && m.index < pos) { pos = m.index; mejor = tipo; } }
-  return mejor;
+// Actividad según el título del informe: "REGISTRO DE <ACTIVIDAD> [LUGAR | FECHA]". Solo valen los títulos del glosario.
+function actividadDeTitulo(titulo) {
+  const m = /REGISTRO\s+DE\s+([^\[]*)/.exec(letrasPlanasAsc(titulo).toUpperCase());
+  const t = m ? m[1].trim() : '';
+  return Object.keys(ACTIVIDADES_ASC).find(a => ACTIVIDADES_ASC[a].re.test(t)) || '';
 }
+// Lo que va entre corchetes: [LUGAR | FECHA]
+function lugarFechaDeTitulo(titulo, ref = new Date()) {
+  const m = /\[([^\]]*)\]/.exec(titulo || '');
+  const partes = (m ? m[1] : '').split('|').map(x => x.trim());
+  const f = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{4}|\d{2}))?/.exec(partes.length > 1 ? partes.slice(1).join(' ') : partes[0] || '');
+  let fecha = null;
+  if (f) {
+    const dia = +f[1], mes = +f[2];
+    let anio = f[3] ? (+f[3] < 100 ? 2000 + +f[3] : +f[3]) : ref.getFullYear();
+    if (!f[3] && new Date(anio, mes - 1, dia) - ref > 60 * 864e5) anio--;   // sin año: en enero, "30/12" es del año anterior
+    const d = new Date(anio, mes - 1, dia);
+    if (d.getMonth() === mes - 1 && d.getDate() === dia) fecha = d;
+  }
+  return { lugar: partes.length > 1 ? partes[0] : '', fecha };
+}
+// Actividad de un informe cargado (los guardados antes solo tienen el tipo)
+const actividadInforme = inf => ACTIVIDADES_ASC[inf.actividad] ? inf.actividad
+  : inf.tipo === 'ent' || inf.tipo === 'cap' ? (esTituloBU(inf.titulo || '') ? 'ent_bu' : inf.tipo === 'ent' ? 'ent_21' : '')
+  : ACTIVIDADES_ASC[inf.tipo] ? inf.tipo : '';
+// Fecha de la actividad: la del título; si no se entiende, la del link
+const fechaInforme = (inf, porDefecto) => {
+  const delLink = fechaDeLinkDiscord(inf.link) || porDefecto || new Date();
+  return lugarFechaDeTitulo(inf.titulo, delLink).fecha || delLink;
+};
 
 // Lee el mensaje completo de un informe (o solo la lista de participantes).
-// Devuelve { titulo, tipo, link, lineas: [{ grado, nombre, rol }], noLeidas: [texto] }.
+// Devuelve { titulo, actividad, lineas: [{ grado, nombre, rol }], noLeidas: [texto] }.
 function leerInformeAscenso(texto) {
   const rangos = RANGOS_LEGION.map(r => ({ r, n: normRango(r) }));
   const todas = String(texto || '').split(/\r?\n/).map(x => x.trim());
-  // Título: el primer renglón dentro del primer bloque de código (```prolog ...```); si no hay, el primer renglón con texto
-  let titulo = '';
-  for (let i = 0; i < todas.length; i++) {
+  // Título: el renglón "REGISTRO DE …"; si no está, el primero del primer bloque de código, o el primer renglón con texto
+  let titulo = todas.find(x => /REGISTRO\s+DE\s/i.test(letrasPlanasAsc(x))) || '';
+  for (let i = 0; i < todas.length && !titulo; i++) {
     if (/^```/.test(todas[i])) {
       const resto = todas[i].replace(/^```\w*\s*/, '').replace(/```$/, '').trim();
       if (resto) { titulo = resto; break; }
@@ -3387,7 +3496,7 @@ function leerInformeAscenso(texto) {
     }
   }
   if (!titulo) titulo = todas.find(x => x && !/^</.test(x) && !/^(#|\*\*|[-+]|━)/.test(x)) || '';
-  titulo = titulo.replace(/[*_`#]/g, '').trim();
+  titulo = titulo.replace(/^```\w*\s+/, '').replace(/[*_`#]/g, '').trim();
 
   // Participantes: lo que viene después de "PARTICIPANTES" hasta que cierra el bloque; si no hay ese título,
   // los renglones que empiezan con "<"; si tampoco, todos los renglones (una lista pegada sola).
@@ -3404,21 +3513,15 @@ function leerInformeAscenso(texto) {
       candidatas.push(x);
     }
   } else candidatas = todas;   // sin título: se prueban todos los renglones; solo avisa de los que parecen de la lista
-  const lineas = [], noLeidas = [], usadas = new Set();
+  const lineas = [], noLeidas = [];
   for (const l of candidatas) {
     if (!l || /^<[@#:!]/.test(l)) continue;           // menciones de Discord (<@...>, <#...>)
     if (!/[\p{L}\p{N}]/u.test(letrasPlanasAsc(l))) continue;  // renglones solo decorativos (━━━, emojis)
     const r = leerRenglonAscenso(l, rangos);
-    if (r) { lineas.push(r); usadas.add(l); }
+    if (r) lineas.push(r);
     else if (iPart >= 0 || pareceLista(l)) noLeidas.push(l);
   }
-  // Tipo: primero por el título; si no lo dice, por el resto del texto (sin los participantes ni los links)
-  let tipo = tipoInformeAscenso(titulo), tipoPor = tipo ? 'titulo' : '';
-  if (!tipo) {
-    const resto = todas.filter(x => !usadas.has(x) && (iPart < 0 || !candidatas.includes(x))).join('\n').replace(/https?:\/\/\S+/g, ' ');
-    tipo = tipoInformeAscenso(resto); if (tipo) tipoPor = 'texto';
-  }
-  return { titulo, tipo, tipoPor, lineas, noLeidas };
+  return { titulo, actividad: actividadDeTitulo(titulo), lineas, noLeidas };
 }
 
 // Recuento por persona. Cada persona: { k, nombre, grado, por: {tipo: n}, actividades, lider, sub, informes: [índices] }
@@ -3448,7 +3551,7 @@ function normalizarPersonaAsc(p) {
   p.actividades = Object.values(p.por).reduce((s, n) => s + (+n || 0), 0);
   return p;
 }
-const tiposUsadosAsc = personas => Object.keys(TIPOS_INFORME_ASC).filter(t => personas.some(p => +p.por?.[t]));
+const tiposUsadosAsc = personas => Object.keys(TIPOS_INFORME_ASC).filter(t => COLUMNAS_FIJAS_ASC.includes(t) || personas.some(p => +p.por?.[t]));
 
 // Distancia de edición (para sugerir nombres parecidos)
 function distanciaNombres(a, b) {
@@ -3475,7 +3578,7 @@ function posiblesDuplicados(personas, descartados) {
 }
 
 /* ---------- Ascensos de tropas → Actividad BU
-   Al verificar una revisión, cada informe de Misión suma +1 en "Misiones" y cada Entrenamiento BU (el título dice BU)
+   Al verificar una revisión, cada Registro de Misión suma +1 en "Misiones" y cada Registro de Entrenamiento BU
    suma +1 en "Ent. BU participante" a los participantes que están en la BU (de soldado a mariscal).
    Los nombres se anotan "NombreClon (icónico o Jedi)": se busca por el nombre clon y el paréntesis desempata.
    Lo que no se puede identificar con seguridad queda como "información confusa" en Actividad BU. */
@@ -3494,7 +3597,8 @@ function idsBUDelMes(plantel, anio, mes) {
   return new Set(plantel.filter(r => r.anio * 100 + r.mes === ult).map(r => r.miembro_id));
 }
 // { id } si se identifica a alguien de la BU · { candidatos } si es dudoso · {} si no es de la BU
-function identificarPersonaBU(l, personas, idsBU) {
+// anteriores: cambios de nombre. Un nombre viejo no suma solo: queda para revisar, con esa persona como candidata.
+function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
   const n = planoNombre(l.nombre), alias = planoNombre(l.alias);
   if (!n) return {};
   let exactos = personas.filter(p => planoNombre(p.nombre) === n);
@@ -3512,6 +3616,8 @@ function identificarPersonaBU(l, personas, idsBU) {
     const enBU = exactos.filter(p => idsBU.has(p.id));
     return enBU.length === 1 ? { id: enBU[0].id } : enBU.length ? { candidatos: enBU.map(p => p.id) } : {};
   }
+  const viejos = [...new Set(anteriores.filter(x => planoNombre(x.anterior) === n && idsBU.has(x.persona_id)).map(x => x.persona_id))];
+  if (viejos.length) return { candidatos: viejos };
   // Sin coincidencia exacta: ¿se parece a alguien de la BU? (mal escrito, abreviado)
   const parecidos = personas.filter(p => idsBU.has(p.id)).filter(p => {
     const b = planoNombre(p.nombre); if (!b) return false;
@@ -3522,19 +3628,17 @@ function identificarPersonaBU(l, personas, idsBU) {
 }
 // Calcula y guarda lo que una revisión verificada suma en la BU. Devuelve { sumados, dudosos, texto }.
 async function aplicarBUAscenso(rev) {
-  const [personas, plantel] = await Promise.all([api.listarPersonas(), api.listarPlantelBU()]);
+  const [personas, plantel, anteriores] = await Promise.all([api.listarPersonas(), api.listarPlantelBU(), api.listarCambiosNombre().catch(() => [])]);
   const efectos = [], pendientes = [];
   for (const inf of rev.informes || []) {
     const leido = leerInformeAscenso(inf.texto);
-    const tipo = inf.tipo || leido.tipo;
-    const columna = tipo === 'mision' ? 'misiones'
-      : (tipo === 'ent' || tipo === 'cap') && esTituloBU(`${inf.titulo || ''} ${leido.titulo || ''}`) ? 'ent_bu_part' : null;
+    const columna = ACTIVIDADES_ASC[actividadInforme(inf)]?.bu;
     if (!columna) continue;
-    const fecha = fechaDeLinkDiscord(inf.link) || new Date(rev.creado_en || Date.now());
+    const fecha = fechaInforme(inf, new Date(rev.creado_en || Date.now()));
     const anio = fecha.getFullYear(), mes = fecha.getMonth() + 1;
     const idsBU = idsBUDelMes(plantel, anio, mes), usados = new Set();
     for (const l of leido.lineas) {
-      const r = identificarPersonaBU(l, personas, idsBU);
+      const r = identificarPersonaBU(l, personas, idsBU, anteriores);
       if (r.id) { if (!usados.has(r.id)) { usados.add(r.id); efectos.push({ miembro_id: r.id, anio, mes, columna }); } }
       else if (r.candidatos) pendientes.push({ informe: inf.titulo || leido.titulo || '', link: inf.link || '', columna, anio, mes,
         linea: `${l.grado} ${l.nombre}${l.alias ? ` (${l.alias})` : ''}`, nombre: l.nombre, grado: l.grado, alias: l.alias || '', candidatos: r.candidatos });
@@ -3589,6 +3693,8 @@ async function vistaAscensos(cont) {
   }
 
   /* ---------- Nueva revisión: cargar informes */
+  const [plantelBU, anteriores] = await Promise.all([api.listarPlantelBU().catch(() => []), api.listarCambiosNombre().catch(() => [])]);
+  if (!cont.isConnected) return;
   // cuenta = qué se contabiliza en el próximo informe (queda marcado hasta que se cambie)
   let datos = { cuenta: ['soldados'], informes: [] };
   try { const g = JSON.parse(localStorage.getItem(CLAVE_ASCENSOS)); if (g && Array.isArray(g.informes)) datos = { ...datos, ...g }; } catch {}
@@ -3599,7 +3705,10 @@ async function vistaAscensos(cont) {
     <div class="ascensos">
       <section class="tarjeta asc-carga">
         <h3>Cargar informe</h3>
-        <p class="tenue" style="margin:2px 0 14px">Copiá y pegá el mensaje del informe tal cual está en Discord: la web saca el título, el tipo de actividad y los participantes. Repetí con cada informe y al final guardá la revisión.</p>
+        <p class="tenue" style="margin:2px 0 14px">Copiá y pegá el mensaje del informe tal cual está en Discord: del título salen la actividad y la fecha, y de la lista los participantes. Repetí con cada informe y al final guardá la revisión.</p>
+        <details class="asc-glosario"><summary>Títulos que reconoce la web</summary>
+          <div class="envoltorio-tabla"><table class="datos tabla-vista"><thead><tr><th>Título del informe</th><th>Actividad</th><th>En ascensos cuenta como</th><th>En Actividad BU</th></tr></thead>
+            <tbody>${Object.values(ACTIVIDADES_ASC).map(a => `<tr><td class="v-nombre">${esc(a.titulo)}</td><td>${esc(a.nombre)}</td><td>${esc(TIPOS_INFORME_ASC[a.tipo].nombre)}</td><td>${a.bu ? esc(NOMBRE_COL_BU[a.bu]) : '–'}</td></tr>`).join('')}</tbody></table></div></details>
         <div class="campo"><span>Contabilizar de este informe</span>
           <div class="asc-cuenta">${Object.entries(GRUPOS_ASCENSO).map(([k, g]) => `
             <label class="asc-check"><input type="checkbox" name="cuenta" value="${k}" ${datos.cuenta.includes(k) ? 'checked' : ''}>
@@ -3610,7 +3719,7 @@ async function vistaAscensos(cont) {
           <input id="asc-link" type="url" class="mono" placeholder="https://discord.com/channels/…">
           <small class="ayuda-campo">El link de este mismo informe: clic derecho en el mensaje → Copiar enlace del mensaje.</small></label>
         <label class="campo"><span>Mensaje del informe</span>
-          <textarea id="asc-texto" class="mono" spellcheck="false" placeholder="Pegá acá el mensaje completo del informe (o solo la lista de participantes)"></textarea></label>
+          <textarea id="asc-texto" class="mono" spellcheck="false" placeholder="Pegá acá el mensaje completo del informe, con su título: REGISTRO DE … [LUGAR | FECHA]"></textarea></label>
         <div class="asc-previa" id="asc-previa"></div>
         <div class="asc-botones">
           <button class="btn primario" id="asc-agregar">+ Agregar informe</button>
@@ -3626,25 +3735,43 @@ async function vistaAscensos(cont) {
     </div>`;
 
   const marcados = () => $$('input[name=cuenta]:checked', cont).map(x => x.value);
-  const opcionesTipo = sel => Object.entries(TIPOS_INFORME_ASC).filter(([k, t]) => !t.oculto || k === sel).map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
-  let tipoManual = '';   // tipo elegido a mano en la vista previa (si el título no lo dice)
+  const opcionesTipo = sel => (sel ? '' : '<option value="">— Elegí la actividad —</option>')
+    + Object.entries(ACTIVIDADES_ASC).map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
+  let tipoManual = '';   // actividad elegida a mano en la vista previa (si el título no está en el glosario)
+  // Quiénes del informe suman en Actividad BU (solo Misión y Entrenamiento BU)
+  function previaBU(act, inf, link) {
+    const col = ACTIVIDADES_ASC[act]?.bu;
+    if (!col) return '';
+    const f = fechaInforme({ titulo: inf.titulo, link }), ids = idsBUDelMes(plantelBU, f.getFullYear(), f.getMonth() + 1);
+    const suman = new Map(), dudosos = [];
+    for (const l of inf.lineas) {
+      const r = identificarPersonaBU(l, miembros, ids, anteriores);
+      if (r.id) suman.set(r.id, miembros.find(m => m.id === r.id)?.nombre || l.nombre); else if (r.candidatos) dudosos.push(l.nombre);
+    }
+    return `<div><span class="dato-etiqueta">Actividad BU</span> ${esc(NOMBRE_COL_BU[col])}, ${MESES[f.getMonth()]} ${f.getFullYear()}: <strong>${suman.size}</strong> suman al verificar${suman.size ? ` <span class="tenue">(${esc([...suman.values()].join(', '))})</span>` : ''}${
+      dudosos.length ? ` · <span class="asc-error">${dudosos.length} para revisar: ${esc(dudosos.join(', '))}</span>` : ''}</div>`;
+  }
   function previa() {
     const t = $('#asc-texto').value;
     if (!t.trim()) { $('#asc-previa').innerHTML = ''; return; }
     const inf = leerInformeAscenso(t), rangos = rangosDeGrupos(marcados());
     const si = inf.lineas.filter(l => rangos.has(normRango(l.grado))), no = inf.lineas.filter(l => !rangos.has(normRango(l.grado)));
     const lid = si.filter(l => l.rol === 'lider'), sub = si.filter(l => l.rol === 'sub');
-    const tipo = tipoManual || inf.tipo;
+    const act = tipoManual || inf.actividad, lf = lugarFechaDeTitulo(inf.titulo);
     $('#asc-previa').innerHTML = `
       <div class="asc-previa-cab"><span class="dato-etiqueta">Título</span> <strong>${esc(inf.titulo || '—')}</strong></div>
-      <div class="asc-previa-cab"><span class="dato-etiqueta">Tipo</span>
-        <select class="entrada mini" id="asc-tipo" style="width:auto">${tipo ? '' : '<option value="">— Elegí el tipo —</option>'}${opcionesTipo(tipo)}</select>
-        ${inf.tipo ? `<span class="tenue">(detectado por el ${inf.tipoPor === 'titulo' ? 'título' : 'texto del informe'})</span>` : '<span class="asc-error">No se pudo saber por el texto: elegilo</span>'}</div>
+      <div class="asc-previa-cab"><span class="dato-etiqueta">Actividad</span>
+        <select class="entrada mini" id="asc-tipo" style="width:auto">${opcionesTipo(act)}</select>
+        ${act ? `<span class="tenue">cuenta como ${esc(TIPOS_INFORME_ASC[ACTIVIDADES_ASC[act].tipo].nombre)}</span>` : ''}
+        ${inf.actividad ? '' : '<span class="asc-error">El título no está en el glosario: corregilo o elegí la actividad</span>'}</div>
+      <div class="asc-previa-cab"><span class="dato-etiqueta">Lugar</span> ${esc(lf.lugar || '—')} <span class="dato-etiqueta">Fecha</span>
+        ${lf.fecha ? esc(fechaCorta(lf.fecha)) : '<span class="asc-error">no se entiende en el título: se usa la del link</span>'}</div>
       <div><strong>${si.length}</strong> cuentan${lid.length ? ` · líder: ${esc(lid.map(l => l.nombre).join(', '))}` : ''}${sub.length ? ` · sublíder: ${esc(sub.map(l => l.nombre).join(', '))}` : ''}
         ${si.length ? `<span class="tenue">(${esc(si.map(l => `${l.grado} ${l.nombre}`).join(', '))})</span>` : ''}</div>
       ${no.length ? `<div class="tenue">${no.length} no cuentan por rango: ${esc(no.map(l => `${l.grado} ${l.nombre}`).join(', '))}</div>` : ''}
-      ${inf.noLeidas.length ? `<div class="asc-error">${inf.noLeidas.length} renglón${inf.noLeidas.length === 1 ? '' : 'es'} de participantes sin rango reconocible: ${esc(inf.noLeidas.join(' · '))}</div>` : ''}`;
-    $('#asc-tipo').onchange = ev => { tipoManual = ev.target.value; };
+      ${inf.noLeidas.length ? `<div class="asc-error">${inf.noLeidas.length} renglón${inf.noLeidas.length === 1 ? '' : 'es'} de participantes sin rango reconocible: ${esc(inf.noLeidas.join(' · '))}</div>` : ''}
+      ${previaBU(act, inf, $('#asc-link').value)}`;
+    $('#asc-tipo').onchange = ev => { tipoManual = ev.target.value; previa(); };
   }
   function pintarInformes() {
     $('#asc-n').textContent = datos.informes.length;
@@ -3657,7 +3784,7 @@ async function vistaAscensos(cont) {
           <span class="tenue">${si.length} cuentan de ${lineas.length}${lid ? ` · líder ${esc(lid.nombre)}` : ''}${sub.length ? ` · sublíder ${esc(sub.map(l => l.nombre).join(', '))}` : ''}${noLeidas.length ? ` · <span class="asc-error">${noLeidas.length} sin leer</span>` : ''}
             · <a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">Informe ↗</a></span>
           <span class="asc-inf-opciones">
-            <select class="entrada mini" data-tipo-inf style="width:auto">${opcionesTipo(inf.tipo)}</select>
+            <select class="entrada mini" data-tipo-inf style="width:auto">${opcionesTipo(actividadInforme(inf))}</select>
             ${Object.entries(GRUPOS_ASCENSO).map(([k, g]) => `<label class="asc-check-mini"><input type="checkbox" data-cuenta-inf="${k}" ${inf.cuenta.includes(k) ? 'checked' : ''}> ${esc(g.titulo)}</label>`).join('')}
           </span></div>
         <button class="btn-link" data-ver="${i}">Ver</button><button class="btn-link peligro" data-quitar="${i}">Quitar</button></li>`;
@@ -3698,6 +3825,7 @@ async function vistaAscensos(cont) {
   }
   const todo = () => { pintarInformes(); pintarResultado(); previa(); };
   $('#asc-texto').oninput = () => { tipoManual = ''; previa(); };
+  $('#asc-link').oninput = () => previa();
   $$('input[name=cuenta]', cont).forEach(c => c.onchange = () => {
     if (!marcados().length) { c.checked = true; return aviso('Marcá al menos Soldados o Cabos.', 'error'); }
     datos.cuenta = marcados(); guardarLocal(); previa();
@@ -3709,14 +3837,15 @@ async function vistaAscensos(cont) {
     if (datos.informes.some(x => x.link === link)) return aviso('Ese informe ya está cargado (mismo link).', 'error');
     const inf = leerInformeAscenso(texto);
     if (!inf.lineas.length) return aviso('No se encontraron participantes. Tienen que estar como <SDO2 Taitus>, uno por renglón.', 'error');
-    const tipo = $('#asc-tipo')?.value || inf.tipo;
-    if (!tipo) return aviso('Elegí el tipo de actividad del informe.', 'error');
+    const actividad = $('#asc-tipo')?.value || inf.actividad;
+    if (!actividad) return aviso('El título del informe no está en el glosario: corregilo o elegí la actividad.', 'error');
+    const tipo = ACTIVIDADES_ASC[actividad].tipo;
     const cuenta = marcados();
-    datos.informes.push({ titulo: inf.titulo || `Informe ${datos.informes.length + 1}`, link, tipo, cuenta, texto });
+    datos.informes.push({ titulo: inf.titulo || `Informe ${datos.informes.length + 1}`, link, actividad, tipo, cuenta, texto });
     guardarLocal();
     $('#asc-texto').value = ''; $('#asc-link').value = ''; tipoManual = '';
     const rangos = rangosDeGrupos(cuenta), n = inf.lineas.filter(l => rangos.has(normRango(l.grado))).length;
-    aviso(`${TIPOS_INFORME_ASC[tipo].nombre} agregado: ${n} participante${n === 1 ? '' : 's'} cuentan.`);
+    aviso(`${ACTIVIDADES_ASC[actividad].nombre} agregado: ${n} participante${n === 1 ? '' : 's'} cuentan.`);
     todo(); $('#asc-texto').focus();
   };
   $('#asc-informes').onclick = ev => {
@@ -3727,7 +3856,7 @@ async function vistaAscensos(cont) {
   $('#asc-informes').onchange = ev => {
     const li = ev.target.closest('[data-i]'); if (!li) return;
     const inf = datos.informes[+li.dataset.i];
-    if (ev.target.dataset.tipoInf !== undefined) inf.tipo = ev.target.value;
+    if (ev.target.dataset.tipoInf !== undefined && ev.target.value) { inf.actividad = ev.target.value; inf.tipo = ACTIVIDADES_ASC[inf.actividad].tipo; }
     if (ev.target.dataset.cuentaInf) {
       const k = ev.target.dataset.cuentaInf;
       const nueva = ev.target.checked ? [...new Set([...inf.cuenta, k])] : inf.cuenta.filter(x => x !== k);
@@ -3756,6 +3885,8 @@ function resumenAscenso(lista, nInformes) {
   return `<div class="rejilla resumen-hoja">${t(nInformes, 'Informes')}${t(lista.length, 'Personas')}
     ${t(tot('actividades'), 'Actividades')}${t(tot('lider'), 'Liderazgos')}${t(tot('sub'), 'Subliderazgos')}</div>`;
 }
+// Títulos cortos de los informes en los que figura una persona
+const titulosInformes = (p, informes) => (p.informes || []).map(i => informes[i]?.titulo?.replace(/^\s*registro\s+de\s+/i, '') || `Informe ${i + 1}`).join(', ');
 function tablaAscenso(lista, informes, orden, porNombre) {
   const tipos = tiposUsadosAsc(lista);
   const th = (id, t, num) => `<th class="${num ? 'num' : ''} ${orden?.id === id ? 'ordenada' : ''}" data-orden="${id}" ${id === 'nombre' ? 'data-ancho-min="150" data-sin-cortar' : ''}>${t}${orden?.id === id ? (orden.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
@@ -3769,13 +3900,13 @@ function tablaAscenso(lista, informes, orden, porNombre) {
         <td class="v-nombre">${m ? `<a class="link-perfil" href="#/perfil?id=${m.id}">${esc(p.nombre)}</a>` : esc(p.nombre)}</td>
         ${tipos.map(t => n(p.por?.[t])).join('')}
         <td class="num"><b>${+p.actividades || 0}</b></td>${n(p.lider)}${n(p.sub)}
-        <td class="v-texto">${esc((p.informes || []).map(i => informes[i]?.titulo || `Informe ${i + 1}`).join(', '))}</td></tr>`;
+        <td class="v-texto asc-en">${esc(titulosInformes(p, informes))}</td></tr>`;
     }).join('') : `<tr><td colspan="${6 + tipos.length}" class="vacio-chico">Ningún participante entra en esta revisión.</td></tr>`}</tbody></table>`;
 }
 function verInformesAscenso(informes) {
   abrirModal(informes.length === 1 ? (informes[0].titulo || 'Informe') : `Informes (${informes.length})`,
     informes.map(inf => `${informes.length > 1 ? `<h4 style="margin:12px 0 6px">${esc(inf.titulo || 'Informe')}</h4>` : ''}
-      ${inf.tipo || inf.cuenta || inf.link ? `<p class="tenue" style="margin:0 0 6px;font-size:13px">${esc(TIPOS_INFORME_ASC[inf.tipo]?.nombre || '')}${inf.cuenta ? ` · cuenta ${esc(textoGrupos(inf.cuenta))}` : ''}${inf.link ? ` · <a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">Abrir en Discord ↗</a>` : ''}</p>` : ''}
+      ${inf.tipo || inf.cuenta || inf.link ? `<p class="tenue" style="margin:0 0 6px;font-size:13px">${esc(ACTIVIDADES_ASC[actividadInforme(inf)]?.nombre || TIPOS_INFORME_ASC[inf.tipo]?.nombre || '')}${inf.cuenta ? ` · cuenta ${esc(textoGrupos(inf.cuenta))}` : ''}${inf.link ? ` · <a href="${esc(inf.link)}" target="_blank" rel="noopener noreferrer">Abrir en Discord ↗</a>` : ''}</p>` : ''}
       <pre class="asc-pre">${esc(inf.texto)}</pre>`).join('')
     + '<div class="modal-pie"><button class="btn primario" data-cerrar>Cerrar</button></div>', c => { $('[data-cerrar]', c).onclick = cerrarModal; });
 }
@@ -3879,7 +4010,7 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
             ${tipos.map(t => num('t_' + t, p.por[t])).join('')}
             <td class="num"><b data-total>${p.actividades}</b></td>
             ${num('lider', p.lider)}${num('sub', p.sub)}
-            <td class="v-texto">${esc(p.informes.map(i => rev.informes?.[i]?.titulo || `Informe ${i + 1}`).join(', ') || '—')}</td>
+            <td class="v-texto asc-en">${esc(titulosInformes(p, rev.informes || []) || '—')}</td>
             <td><button class="btn-link peligro" data-borrar-p="${p.k}" title="Borrar a ${esc(p.nombre)}">Borrar</button></td></tr>`;
         }).join('')}</tbody></table></div>
         <p class="ayuda">✓ = el nombre coincide con alguien de Miembros de la legión · ? = no coincide (puede estar mal escrito). En rojo: nombre repetido, juntalo o corregilo antes de verificar. El total es la suma de las actividades.</p>

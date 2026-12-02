@@ -98,6 +98,8 @@ function crearApiSupabase() {
       if (id) return ok(await sb.from('miembros').update(datos).eq('id', id).select().single());
       return ok(await sb.from('miembros').insert(datos).select().single());
     },
+    // Historial de cambios de nombre (lo anota la base), del más nuevo al más viejo
+    async listarCambiosNombre() { return ok(await sb.from('cambios_nombre').select('*').order('cambiado_en', { ascending: false }).limit(1000)); },
     async borrarMiembro(id) { ok(await sb.from('miembros').delete().eq('id', id)); },
 
     // hoja = { anio, mes, periodo }  (periodo = '' en los registros mensuales)
@@ -296,6 +298,11 @@ function crearApiDemo() {
   }
   const perfil = u => u && ({ id: u.id, nombre: u.nombre, email: u.email, rango: u.rango, rango_manual: !!u.rango_manual || u.rango >= 8, creado_en: u.creado_en, miembro_id: u.miembro_id || null,
     estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null });
+  const anotarNombre = (db, antes, d, tropa) => {
+    if (!d.nombre || d.nombre === antes.nombre) return;
+    (db.cambios_nombre = db.cambios_nombre || []).push({ id: id(db), persona_id: antes.id, tropa, grado: antes.grado || '', anterior: antes.nombre, nuevo: d.nombre,
+      cambiado_por: usuarioActual(db)?.id, cambiado_en: new Date().toISOString() });
+  };
   const puedeEditar = db => { const u = usuarioActual(db); return !!u && (u.rango >= 8 || db.ajustes.modo_abierto === true); };
   const exigirEdicion = db => { if (!puedeEditar(db)) throw new Error('No tenés permiso para hacer esto.'); };
   const exigirAdmin = db => { const u = usuarioActual(db); if (!u || u.rango < 8 || (u.estado && u.estado !== 'aprobada')) throw new Error('No tenés permiso para hacer esto.'); };
@@ -353,9 +360,10 @@ function crearApiDemo() {
       const max = Math.max(0, ...fs.map(r => r.anio * 100 + r.mes));
       return fs.filter(r => r.anio * 100 + r.mes === max);
     },
+    async listarCambiosNombre() { return (leer().cambios_nombre || []).slice().reverse(); },
     async guardarTropa(t) {
       const db = leer(); exigirEdicion(db); db.tropas = db.tropas || [];
-      if (t.id) { const x = db.tropas.find(y => y.id == t.id); Object.assign(x, t); escribir(db); return { ...x }; }
+      if (t.id) { const x = db.tropas.find(y => y.id == t.id); anotarNombre(db, x, t, true); Object.assign(x, t); escribir(db); return { ...x }; }
       const n = { activo: true, elite: '', nombre_iconico: 'No', ...t, id: id(db) }; db.tropas.push(n); escribir(db); return n;
     },
     async ordenarMiembros(lista) {
@@ -365,7 +373,7 @@ function crearApiDemo() {
     },
     async guardarMiembro(m) {
       const db = leer(); exigirEdicion(db);
-      if (m.id) { const i = db.miembros.findIndex(x => x.id == m.id); db.miembros[i] = { ...db.miembros[i], ...m }; escribir(db); return db.miembros[i]; }
+      if (m.id) { const i = db.miembros.findIndex(x => x.id == m.id); anotarNombre(db, db.miembros[i], m, false); db.miembros[i] = { ...db.miembros[i], ...m }; escribir(db); return db.miembros[i]; }
       const n = { ...m, id: id(db), creado_en: new Date().toISOString() }; db.miembros.push(n); escribir(db); return n;
     },
     async borrarMiembro(mid) {
