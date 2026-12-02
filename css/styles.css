@@ -1102,16 +1102,10 @@ body.ordenando .barra-superior::after { width: 100%; }
 .nom-icono svg { width: 24px; height: 24px; }
 .nom-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-weight: 400; font-size: 20px; letter-spacing: .03em; }
 .nom-cabecera p { margin: 4px 0 0; color: var(--texto-2); font-size: 13.5px; }
-.nom-destinos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
-.nom-destinos button { display: grid; gap: 3px; padding: 12px 14px; text-align: left; font: inherit; color: var(--texto); cursor: pointer;
-  background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 12px; transition: border-color .15s, background .15s; }
-.nom-destinos button:hover:not(:disabled) { border-color: var(--borde-fuerte); }
-.nom-destinos button.activo { border-color: var(--acento); background: var(--acento-suave); }
-.nom-destinos button:disabled { opacity: .5; cursor: not-allowed; }
-.nom-destinos strong { font-size: 14px; }
-.nom-destinos small { font-size: 12.5px; color: var(--texto-2); }
 .nom-vista { margin: 2px 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borde); overflow-wrap: anywhere; }
 .nom-vista span { color: var(--texto-2); }
+.nom-antes { margin: -6px 0 16px; font-size: 13px; color: var(--texto-2); }
+.asc-viejos { border-color: rgba(96, 165, 250, .4); background: rgba(96, 165, 250, .08); }
 .nom-bloqueado { margin: 0; padding: 14px; text-align: center; color: var(--texto-2); background: var(--superficie-2); border-radius: 10px; }
 .nom-hist-cab h3 { margin: 0 0 6px; }
 .nom-combo { position: relative; }
@@ -1129,6 +1123,6 @@ body.ordenando .barra-superior::after { width: 100%; }
 .nom-cambio { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; padding: 10px 2px; border-bottom: 1px solid var(--borde); font-size: 14px; overflow-wrap: anywhere; }
 .nom-cambio:last-child { border-bottom: 0; }
 .nom-cambio s { color: var(--texto-3); }
-@media (max-width: 600px) { .nom-pagina { margin-top: 0; } .nom-tarjeta { padding: 18px 16px; } .nom-destinos { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .nom-pagina { margin-top: 0; } .nom-tarjeta { padding: 18px 16px; } }
 .ascensos { grid-template-columns: minmax(0, 1fr); }
 .tabla-vista td.asc-en { white-space: normal; }

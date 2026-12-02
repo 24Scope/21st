@@ -2343,6 +2343,7 @@ async function vistaPerfil(cont) {
         <div class="perfil-datos">
           ${dato('Categoría', esc(tituloCat(m.categoria)))}
           ${dato('Discord', m.discord_id ? `<span class="mono">${esc(m.discord_id)}</span>` : '')}
+          ${dato(antesDe(m).length === 1 ? 'Nombre anterior' : 'Nombres anteriores', esc(antesDe(m).join(', ')))}
           ${dato('Ingreso', m.fecha_ingreso ? new Date(m.fecha_ingreso + 'T00:00:00').toLocaleDateString('es-AR') : '')}
           ${dato('Cuenta vinculada', cuenta ? esc(cuenta.nombre) : '')}
           ${m.id === estado.perfil.miembro_id ? `<div class="perfil-modelo"><span class="dato-etiqueta" title="El retrato que se ve en el Escalafón militar, en tu perfil y en el menú">Modelo del escalafón</span>
@@ -3290,23 +3291,14 @@ async function vistaNombres(cont) {
     const p = perfiles.find(x => x.id === uid), m = p && personas.find(x => x.id === p.miembro_id);
     return m ? `${m.grado} ${m.nombre}` : p?.nombre || '—';
   };
-  // A quién se le cambia el nombre: cada grupo lo puede cambiar cierto rango (la base lo vuelve a controlar)
+  // Según tu rango: hasta SGTM, de Subteniente en adelante · de Subteniente para arriba, de Capitán en adelante (la base lo vuelve a controlar)
   const esOficial = m => ['oficiales', 'comandantes'].includes(categoriaDeRango(m.grado));
-  const destinos = {
-    tropa:   { titulo: 'De Soldado a Sargento Mayor', quien: 'Lo cambia un Subteniente en adelante', minimo: 4, es: m => !esOficial(m) },
-    oficial: { titulo: 'De Subteniente en adelante',  quien: 'Lo cambia un Capitán en adelante',     minimo: 5, es: esOficial },
-  };
-  const puede = k => estado.perfil.rango >= destinos[k].minimo;
-  let destino = 'tropa';
+  const puedoCambiar = m => estado.perfil.rango >= (esOficial(m) ? 5 : 4);
   cont.innerHTML = `<div class="nom-pagina">
     <section class="tarjeta nom-tarjeta">
       <header class="nom-cabecera"><span class="nom-icono">${iconoMenu('nombres')}</span>
         <div><h2>Cambiar un nombre</h2><p>El nombre nuevo se actualiza en toda la web, también en Actividad BU.</p></div></header>
-      <div class="nom-destinos" role="radiogroup" aria-label="A quién se le cambia el nombre">
-        ${Object.entries(destinos).map(([k, d]) => `<button type="button" role="radio" data-destino="${k}" ${puede(k) ? '' : 'disabled'}>
-          <strong>${d.titulo}${puede(k) ? '' : ' 🔒'}</strong><small>${d.quien}</small></button>`).join('')}
-      </div>
-      ${puede('tropa') ? `<div class="campo"><span>Persona</span>
+      ${estado.perfil.rango >= 4 ? `<div class="campo"><span>Persona</span>
         <div class="nom-combo">
           <input class="entrada" id="nom-buscar" placeholder="Buscá por nombre o rango, o abrí la lista" autocomplete="off"
             role="combobox" aria-expanded="false" aria-controls="nom-opciones" aria-label="Persona">
@@ -3321,13 +3313,13 @@ async function vistaNombres(cont) {
 
   function pintarOpciones(texto) {
     const t = normNombreAsc(texto);
-    const coinciden = lista().filter(m => destinos[destino].es(m) && normNombreAsc(`${rango(m)} ${m.grado} ${m.nombre} ${tieneNombreIconico(m) ? m.nombre_iconico : ''}`).includes(t));
+    const coinciden = lista().filter(m => puedoCambiar(m) && normNombreAsc(`${rango(m)} ${m.grado} ${m.nombre} ${antesDe(m).join(' ')} ${tieneNombreIconico(m) ? m.nombre_iconico : ''}`).includes(t));
     visibles = grupos.flatMap(([, es]) => coinciden.filter(es));
     marcado = t && visibles.length ? 0 : -1;
     ops.innerHTML = visibles.length ? grupos.map(([titulo, es]) => {
       const g = coinciden.filter(es);
       return g.length ? `<div class="nom-grupo">${titulo}</div>` + g.map(m => `<div class="nom-op" role="option" data-id="${m.id}">
-        <span class="nom-rango">${esc(rango(m))}</span><span class="nom-nombre">${esc(m.nombre)}${tieneNombreIconico(m) ? ` <small class="tenue">(${esc(m.nombre_iconico)})</small>` : ''}</span>
+        <span class="nom-rango">${esc(rango(m))}</span><span class="nom-nombre">${esc(m.nombre)}${tieneNombreIconico(m) ? ` <small class="tenue">(${esc(m.nombre_iconico)})</small>` : ''}${antesDe(m).length ? ` <small class="tenue">antes ${esc(antesDe(m).join(', '))}</small>` : ''}</span>
         ${idsBU.has(m.id) ? '<span class="etiqueta">BU</span>' : ''}</div>`).join('') : '';
     }).join('') : '<div class="vacio-chico">No hay nadie con ese nombre.</div>';
     marcar();
@@ -3344,6 +3336,7 @@ async function vistaNombres(cont) {
     form.innerHTML = `<label class="campo"><span>Nombre nuevo</span>
         <input class="entrada" name="nombre" value="${esc(m.nombre)}" maxlength="60" required autocomplete="off"></label>
       <div class="nom-vista"><span>${esc(etiqueta(m))}</span> → <strong id="nom-vista"></strong></div>
+      ${antesDe(m).length ? `<p class="nom-antes">Nombres anteriores: ${esc(antesDe(m).join(', '))}</p>` : ''}
       <div class="nom-pie">
         <button type="button" class="btn" data-cancelar>Cancelar</button><button class="btn primario">Guardar</button></div>`;
     const ver = () => { $('#nom-vista', form).textContent = `${rango(m)} ${form.elements.nombre.value.replace(/\s+/g, ' ').trim()}`; };
@@ -3352,14 +3345,6 @@ async function vistaNombres(cont) {
   }
   function limpiar() { elegido = null; buscar.value = ''; form.hidden = true; form.innerHTML = ''; }
 
-  function pintarDestino() {
-    $$('[data-destino]', cont).forEach(b => { b.classList.toggle('activo', b.dataset.destino === destino); b.setAttribute('aria-checked', b.dataset.destino === destino); });
-  }
-  $('.nom-destinos', cont).onclick = ev => {
-    const b = ev.target.closest('[data-destino]'); if (!b || b.disabled || b.dataset.destino === destino) return;
-    destino = b.dataset.destino; pintarDestino(); limpiar();
-  };
-  pintarDestino();
   pintarCambios();
   if (!buscar) return;   // sin permiso: solo el historial
   buscar.onfocus = () => { buscar.select(); abrir(elegido ? '' : buscar.value); };
@@ -3392,6 +3377,7 @@ async function vistaNombres(cont) {
     try {
       const antes = m.nombre;
       await api.cambiarNombre(m, nombre);
+      m.nombres_anteriores = [antes, ...antesDe(m).filter(x => x !== antes && x !== nombre)].slice(0, 2);   // igual que la base
       m.nombre = nombre;
       aviso(`${antes} ahora es ${nombre}.${idsBU.has(m.id) ? ' También en Actividad BU.' : ''}`);
       limpiar();
@@ -3406,6 +3392,8 @@ async function vistaNombres(cont) {
       : '<div class="vacio-chico">Todavía no hay cambios.</div>';
   }
 }
+// Los últimos 2 nombres que tuvo una persona (el más nuevo primero)
+const antesDe = m => m.nombres_anteriores || [];
 const tieneNombreIconico = m => !!m.nombre_iconico && m.nombre_iconico !== 'No';
 
 /* ============================================================ HERRAMIENTA DE ASCENSOS
@@ -3685,8 +3673,8 @@ function idsBUDelMes(plantel, anio, mes) {
   return new Set(plantel.filter(r => r.anio * 100 + r.mes === ult).map(r => r.miembro_id));
 }
 // { id } si coincide con un miembro de la BU · si no, { candidatos } con los posibles ({} si no hay). repetido: coincide con varios de la BU.
-// anteriores: cambios de nombre. Un nombre viejo no suma solo: queda para revisar, con esa persona como candidata.
-function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
+// Un nombre anterior no suma solo: queda como petición, con esa persona como posible (anterior: true).
+function identificarPersonaBU(l, personas, idsBU) {
   const n = planoNombre(l.nombre), alias = planoNombre(l.alias);
   if (!n) return {};
   let exactos = personas.filter(p => planoNombre(p.nombre) === n);
@@ -3704,8 +3692,8 @@ function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
     const enBU = exactos.filter(p => idsBU.has(p.id));
     return enBU.length === 1 ? { id: enBU[0].id } : { candidatos: (enBU.length ? enBU : exactos).map(p => p.id), repetido: enBU.length > 1 };
   }
-  const viejos = [...new Set(anteriores.filter(x => planoNombre(x.anterior) === n && idsBU.has(x.persona_id)).map(x => x.persona_id))];
-  if (viejos.length) return { candidatos: viejos };
+  const viejos = personas.filter(p => idsBU.has(p.id) && antesDe(p).some(x => planoNombre(x) === n)).map(p => p.id);
+  if (viejos.length) return { candidatos: viejos, anterior: true };
   // Sin coincidencia exacta: ¿se parece a alguien de la BU? (mal escrito, abreviado)
   const parecidos = personas.filter(p => idsBU.has(p.id)).filter(p => {
     const b = planoNombre(p.nombre); if (!b) return false;
@@ -3715,10 +3703,11 @@ function identificarPersonaBU(l, personas, idsBU, anteriores = []) {
   return parecidos.length ? { candidatos: parecidos.map(p => p.id) } : {};
 }
 // Qué suma y qué queda como petición en la BU según los informes de una revisión (Misión y Entrenamiento BU).
-//  * Misión: solo suma a quien coincide con un miembro de la BU; el resto se ignora.
+//  * Misión: solo suma a quien coincide con un miembro de la BU; si coincide con un nombre anterior queda como petición y el resto se ignora.
 //  * Entrenamiento BU: participa solo gente de la BU, así que el que no coincide queda como petición.
-function planBU(informes, { personas, plantel, anteriores }, porDefecto) {
-  const efectos = [], pendientes = [];
+// resultado: la lista de la revisión; si ahí se confirmó que un nombre viejo es de alguien (era), suma directo a esa persona.
+function planBU(informes, { personas, plantel }, porDefecto, resultado = []) {
+  const efectos = [], pendientes = [], era = new Map(resultado.flatMap(p => p.era || []).map(x => [x.n, x.id]));
   let informesBU = 0;
   for (const inf of informes || []) {
     const leido = leerInformeAscenso(inf.texto);
@@ -3729,9 +3718,11 @@ function planBU(informes, { personas, plantel, anteriores }, porDefecto) {
     const anio = fecha.getFullYear(), mes = fecha.getMonth() + 1;
     const idsBU = idsBUDelMes(plantel, anio, mes), usados = new Set(), pedidos = new Set();
     for (const l of leido.lineas) {
-      const r = identificarPersonaBU(l, personas, idsBU, anteriores);
+      let r = identificarPersonaBU(l, personas, idsBU);
+      const confirmado = era.get(planoNombre(l.nombre));
+      if (!r.id && idsBU.has(confirmado)) r = { id: confirmado };
       if (r.id) { if (!usados.has(r.id)) { usados.add(r.id); efectos.push({ miembro_id: r.id, anio, mes, columna }); } continue; }
-      if (columna === 'misiones' && !r.repetido) continue;
+      if (columna === 'misiones' && !r.repetido && !r.anterior) continue;
       const k = planoNombre(l.nombre);
       if (pedidos.has(k)) continue;
       pedidos.add(k);
@@ -3742,8 +3733,8 @@ function planBU(informes, { personas, plantel, anteriores }, porDefecto) {
   return { efectos, pendientes, informesBU };
 }
 const datosBU = async () => {
-  const [personas, plantel, anteriores] = await Promise.all([api.listarPersonas(), api.listarPlantelBU(), api.listarCambiosNombre().catch(() => [])]);
-  return { personas, plantel, anteriores };
+  const [personas, plantel] = await Promise.all([api.listarPersonas(), api.listarPlantelBU()]);
+  return { personas, plantel };
 };
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // "2 misiones · 1 entrenamiento BU" a partir de { misiones, ent_bu_part }
@@ -3780,7 +3771,7 @@ function recuadroBU(efectos, pendientes, personas, verificada) {
 }
 // Calcula y guarda lo que una revisión verificada suma en la BU. Devuelve { sumados, texto }.
 async function aplicarBUAscenso(rev) {
-  const { efectos, pendientes } = planBU(rev.informes, await datosBU(), new Date(rev.creado_en || Date.now()));
+  const { efectos, pendientes } = planBU(rev.informes, await datosBU(), new Date(rev.creado_en || Date.now()), rev.resultado);
   const sumados = await api.aplicarBURevision(rev.id, efectos, pendientes);
   const nPet = agruparPeticiones(pendientes).length;
   const texto = (sumados || nPet)
@@ -3831,7 +3822,7 @@ async function vistaAscensos(cont) {
   }
 
   /* ---------- Nueva revisión: cargar informes */
-  const [plantelBU, anteriores] = await Promise.all([api.listarPlantelBU().catch(() => []), api.listarCambiosNombre().catch(() => [])]);
+  const plantelBU = await api.listarPlantelBU().catch(() => []);
   if (!cont.isConnected) return;
   // cuenta = qué se contabiliza en el próximo informe (queda marcado hasta que se cambie)
   let datos = { cuenta: ['soldados'], informes: [] };
@@ -3883,9 +3874,9 @@ async function vistaAscensos(cont) {
     const f = fechaInforme({ titulo: inf.titulo, link }), ids = idsBUDelMes(plantelBU, f.getFullYear(), f.getMonth() + 1);
     const suman = new Map(), dudosos = [];
     for (const l of inf.lineas) {
-      const r = identificarPersonaBU(l, miembros, ids, anteriores);
+      const r = identificarPersonaBU(l, miembros, ids);
       if (r.id) suman.set(r.id, miembros.find(m => m.id === r.id)?.nombre || l.nombre);
-      else if (col !== 'misiones' || r.repetido) dudosos.push(l.nombre);
+      else if (col !== 'misiones' || r.repetido || r.anterior) dudosos.push(l.nombre);
     }
     return `<div><span class="dato-etiqueta">Actividad BU</span> ${esc(NOMBRE_COL_BU[col])}, ${MESES[f.getMonth()]} ${f.getFullYear()}: <strong>${suman.size}</strong> suman al verificar${suman.size ? ` <span class="tenue">(${esc([...suman.values()].join(', '))})</span>` : ''}${
       dudosos.length ? ` · <span class="asc-error">${dudosos.length} como petición: ${esc(dudosos.join(', '))}</span>` : ''}</div>`;
@@ -4058,10 +4049,11 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
   let personas = JSON.parse(JSON.stringify(rev.resultado || [])).map(normalizarPersonaAsc);
   let cambios = false, orden = { id: 'actividades', dir: -1 }, otroGuardo = false;
   // Lo que suma en la BU (sin verificar: lo que va a sumar; verificada: lo que ya sumó)
-  const dBU = await datosBU().catch(() => ({ personas: [], plantel: [], anteriores: [] }));
+  const dBU = await datosBU().catch(() => ({ personas: [], plantel: [] }));
   if (!cont.isConnected) return;
-  const planDeBU = rev.efectos_bu != null ? { efectos: rev.efectos_bu, pendientes: [], informesBU: 1 } : planBU(rev.informes, dBU, new Date(rev.creado_en || Date.now()));
-  const seccionBU = () => planDeBU.informesBU ? recuadroBU(planDeBU.efectos, planDeBU.pendientes, dBU.personas, rev.efectos_bu != null) : '';
+  const planActual = () => rev.efectos_bu != null ? { efectos: rev.efectos_bu, pendientes: [], informesBU: 1 } : planBU(rev.informes, dBU, new Date(rev.creado_en || Date.now()), personas);
+  let planDeBU = planActual();
+  const seccionBU = () => (planDeBU = planActual()).informesBU ? recuadroBU(planDeBU.efectos, planDeBU.pendientes, dBU.personas, rev.efectos_bu != null) : '';
   const descartados = new Set(), seleccion = new Set();
   const borrador = rev.estado === 'borrador';
   const puedeBorrar = esAdmin() || (borrador && rev.creado_por === estado.perfil.id);
@@ -4070,6 +4062,13 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
   const tipoInf = i => rev.informes?.[i]?.tipo || 'otro';
   const tiposVisibles = () => [...new Set([...tiposUsadosAsc(personas), ...(rev.informes || []).map(x => x.tipo).filter(Boolean)])]
     .filter(t => TIPOS_INFORME_ASC[t]).sort((a, b) => Object.keys(TIPOS_INFORME_ASC).indexOf(a) - Object.keys(TIPOS_INFORME_ASC).indexOf(b));
+  // Filas cuyo nombre coincide con un nombre anterior de alguien: [{ p, m, actual }] (actual: la fila con el nombre nuevo, si está)
+  const noViejos = new Set();
+  function nombresViejos() {
+    return personas.flatMap(p => dBU.personas.filter(m => m.activo && planoNombre(m.nombre) !== planoNombre(p.nombre)
+        && antesDe(m).some(x => planoNombre(x) === planoNombre(p.nombre)) && !noViejos.has(`${p.k},${m.id}`))
+      .map(m => ({ p, m, actual: personas.find(x => x !== p && planoNombre(x.nombre) === planoNombre(m.nombre)) })));
+  }
   const recalcularTotal = p => { p.actividades = Object.values(p.por).reduce((s, n) => s + (+n || 0), 0); };
 
   function marcarCambios() { cambios = true; $('#asc-estado-cambios').textContent = 'Cambios sin guardar'; $('#asc-guardar-cambios').disabled = false; }
@@ -4113,7 +4112,9 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
     }
 
     const tipos = tiposVisibles();
-    const dups = posiblesDuplicados(personas, descartados);
+    const interrogantes = nombresViejos();
+    const yaPreguntado = new Set(interrogantes.filter(x => x.actual).map(x => [x.p.k, x.actual.k].sort().join('|')));
+    const dups = posiblesDuplicados(personas, new Set([...descartados, ...yaPreguntado]));
     const nombresRepetidos = new Set(), vistos = new Set();
     personas.forEach(p => { const n = normNombreAsc(p.nombre); if (vistos.has(n)) nombresRepetidos.add(n); vistos.add(n); });
     const thO = (id, t, extra = '') => `<th ${extra} data-orden="${id}">${t}${orden.id === id ? (orden.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
@@ -4122,6 +4123,10 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
       <section class="tarjeta asc-verificar">
         <h3>Verificación</h3>
         <p class="tenue" style="margin:2px 0 12px">Revisá que no haya nombres repetidos o mal escritos, gente con dos nombres (juntalos) o nombres de más (borralos). Podés editar cualquier dato. Cuando esté todo bien, tocá <strong>Verificar y guardar</strong>.</p>
+        ${interrogantes.length ? `<div class="asc-dups asc-viejos"><strong>❓ Pueden ser nombres anteriores (${interrogantes.length})</strong>
+          ${interrogantes.map(({ p, m, actual }) => `<div class="asc-dup">
+            <span>¿<b>${esc(p.grado)} ${esc(p.nombre)}</b> <span class="tenue">(${p.actividades})</span> es <b>${esc(m.grado)} ${esc(m.nombre)}</b>? <span class="tenue">Antes se llamaba ${esc(antesDe(m).find(x => planoNombre(x) === planoNombre(p.nombre)))}.${actual ? ' Se juntan sus actividades.' : ''}</span></span>
+            <button class="btn chico" data-es-viejo="${p.k},${m.id}">Sí, es</button><button class="btn-link" data-no-viejo="${p.k},${m.id}">No</button></div>`).join('')}</div>` : ''}
         ${dups.length ? `<div class="asc-dups"><strong>Posibles duplicados (${dups.length})</strong>
           ${dups.slice(0, 12).map(([a, b]) => `<div class="asc-dup">
             <span>¿<b>${esc(a.grado)} ${esc(a.nombre)}</b> <span class="tenue">(${a.actividades})</span> y <b>${esc(b.grado)} ${esc(b.nombre)}</b> <span class="tenue">(${b.actividades})</span> son la misma persona?</span>
@@ -4198,21 +4203,36 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
       $('#form-juntar', c).onsubmit = ev => {
         ev.preventDefault();
         const queda = grupo.find(p => p.k === ev.target.queda.value);
-        const informes = [...new Set(grupo.flatMap(p => p.informes))].sort((a, b) => a - b);
-        const por = {};
-        for (const t of Object.keys(TIPOS_INFORME_ASC)) {
-          const deInformes = informes.filter(i => tipoInf(i) === t).length;
-          const aMano = grupo.reduce((s, p) => s + Math.max(0, (+p.por[t] || 0) - p.informes.filter(i => tipoInf(i) === t).length), 0);
-          if (deInformes + aMano) por[t] = deInformes + aMano;
-        }
-        Object.assign(queda, { por, lider: grupo.reduce((s, p) => s + (+p.lider || 0), 0), sub: grupo.reduce((s, p) => s + (+p.sub || 0), 0), informes });
-        recalcularTotal(queda);
-        personas = personas.filter(p => p === queda || !ks.includes(p.k));
-        ks.forEach(k => seleccion.delete(k));
+        unir(grupo, queda);
         cerrarModal(); marcarCambios(); pintar();
         aviso(`Juntados en ${queda.grado} ${queda.nombre}: ${queda.actividades} actividades.`);
       };
     });
+  }
+  function unir(grupo, queda) {
+    const ks = grupo.map(p => p.k);
+    const informes = [...new Set(grupo.flatMap(p => p.informes))].sort((a, b) => a - b);
+    const por = {};
+    for (const t of Object.keys(TIPOS_INFORME_ASC)) {
+      const deInformes = informes.filter(i => tipoInf(i) === t).length;
+      const aMano = grupo.reduce((s, p) => s + Math.max(0, (+p.por[t] || 0) - p.informes.filter(i => tipoInf(i) === t).length), 0);
+      if (deInformes + aMano) por[t] = deInformes + aMano;
+    }
+    Object.assign(queda, { por, lider: grupo.reduce((s, p) => s + (+p.lider || 0), 0), sub: grupo.reduce((s, p) => s + (+p.sub || 0), 0), informes });
+    const era = grupo.flatMap(p => p.era || []);
+    if (era.length) queda.era = era;
+    recalcularTotal(queda);
+    personas = personas.filter(p => p === queda || !ks.includes(p.k));
+    ks.forEach(k => seleccion.delete(k));
+  }
+  // Confirmado: la fila figuraba con un nombre viejo de m. Queda con el actual (y se junta si ya estaba); en la BU suma a m.
+  function esNombreViejo(k, mid) {
+    const x = nombresViejos().find(y => y.p.k === k && y.m.id === mid); if (!x) return;
+    const { p, m, actual } = x;
+    p.era = [...(p.era || []), { n: planoNombre(p.nombre), id: m.id }];
+    if (actual) unir([actual, p], actual); else p.nombre = m.nombre;
+    marcarCambios(); pintar();
+    aviso(`Queda como ${(actual || p).grado} ${m.nombre}: ${plural((actual || p).actividades, 'actividad', 'actividades')}.`);
   }
 
   function eventosEdicion() {
@@ -4250,6 +4270,9 @@ async function detalleRevisionAscenso(cont, id, { porNombre, autor, fechaHora })
     };
     $('.asc-verificar').addEventListener('click', ev => {
       const j = ev.target.closest('[data-juntar]'), d = ev.target.closest('[data-descartar]');
+      const si = ev.target.closest('[data-es-viejo]'), no = ev.target.closest('[data-no-viejo]');
+      if (si) { const [k, mid] = si.dataset.esViejo.split(','); esNombreViejo(k, +mid); }
+      if (no) { noViejos.add(no.dataset.noViejo); pintar(); }
       if (j) juntar(j.dataset.juntar.split(','));
       if (d) { descartados.add(d.dataset.descartar.split(',').sort().join('|')); pintar(); }
     });

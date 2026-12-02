@@ -305,6 +305,7 @@ function crearApiDemo() {
     estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null });
   const anotarNombre = (db, antes, d, tropa) => {
     if (!d.nombre || d.nombre === antes.nombre) return;
+    d.nombres_anteriores = [antes.nombre, ...(antes.nombres_anteriores || []).filter(x => x !== antes.nombre && x !== d.nombre)].slice(0, 2);
     (db.cambios_nombre = db.cambios_nombre || []).push({ id: id(db), persona_id: antes.id, tropa, grado: antes.grado || '', anterior: antes.nombre, nuevo: d.nombre,
       cambiado_por: usuarioActual(db)?.id, cambiado_en: new Date().toISOString() });
   };
