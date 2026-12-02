@@ -1167,7 +1167,7 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .try-cab small { font-weight: 400; }
 .try-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .try-fila { display: grid; grid-template-columns: 92px minmax(0, 1fr) 32px; gap: 6px; }
-.try-fila.esp { grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1fr) 32px; }
+.try-fila.esp { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) 32px; }
 .try-lista:has(.try-fila.esp) { max-width: 440px; flex-basis: 320px; }
 .try-fila .entrada { width: 100%; min-width: 0; height: 32px; padding: 0 8px; font-size: 13px; }
 .try-fila .btn { height: 32px; padding: 0; justify-content: center; }

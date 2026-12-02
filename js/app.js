@@ -2103,17 +2103,16 @@ async function vistaActividad(cont) {
     const ayudantes = [];               // Try BU: oficiales y suboficiales que ayudaron
     const esTryBU = () => f.tipo.value === 'try_bu';
     const conResultado = () => TRYS_CON_RESULTADO.includes(f.tipo.value);
-    /* Resultado de la try: Try 21st y Try BU (rango y nombre de pasaron / no pasaron) o especialización (nº, nombre y Discord de quienes ingresaron) */
+    /* Resultado de la try: Try 21st y Try BU (rango y nombre de pasaron / no pasaron) o especialización (rango, nombre y Discord opcional de quienes ingresaron) */
     const esTryEsp = () => f.tipo.value === 'try_esp';
     const CAMPOS_TRY = {
       rango: { listas: [['pasaron', 'Pasaron'], ['no_pasaron', 'No pasaron <small class="tenue">(opcional)</small>']], campos: ['grado', 'nombre'] },
-      esp: { listas: [['pasaron', 'Ingresaron']], campos: ['numero', 'nombre', 'discord'] },
+      esp: { listas: [['pasaron', 'Ingresaron']], campos: ['grado', 'nombre', 'discord'] },
     };
     const CAMPO_TRY = {
       grado: `<select class="entrada" data-c="grado" aria-label="Rango"><option value="">Rango</option>${RANGOS_LEGION.map(g => `<option>${esc(g)}</option>`).join('')}</select>`,
-      numero: '<input class="entrada" data-c="numero" maxlength="8" inputmode="numeric" placeholder="Nº" autocomplete="off" aria-label="Número">',
       nombre: '<input class="entrada" data-c="nombre" maxlength="60" placeholder="Nombre" autocomplete="off" aria-label="Nombre">',
-      discord: '<input class="entrada" data-c="discord" maxlength="60" placeholder="Discord" autocomplete="off" aria-label="Discord">',
+      discord: '<input class="entrada" data-c="discord" maxlength="60" placeholder="Discord (opcional)" autocomplete="off" aria-label="Discord">',
     };
     let modoTry = '', resTry = {};
     const filaTry = k => $(`[data-lista="${k}"] .try-fila`, f);
@@ -2136,7 +2135,7 @@ async function vistaActividad(cont) {
     function pintarChipsTry(k) {
       const c = $(`[data-lista="${k}"] .try-chips`, f);
       c.hidden = !resTry[k].length;
-      c.innerHTML = resTry[k].map((x, i) => `<span class="chip-acomp"><strong>${esc(x.grado || x.numero)}</strong> ${esc(x.nombre)}${x.discord ? ` <small>${esc(x.discord)}</small>` : ''}<button type="button" data-quitar-try="${i}" aria-label="Quitar a ${esc(x.nombre)}">×</button></span>`).join('');
+      c.innerHTML = resTry[k].map((x, i) => `<span class="chip-acomp"><strong>${esc(x.grado)}</strong> ${esc(x.nombre)}${x.discord ? ` <small>${esc(x.discord)}</small>` : ''}<button type="button" data-quitar-try="${i}" aria-label="Quitar a ${esc(x.nombre)}">×</button></span>`).join('');
     }
     function agregarTry(k) {
       const o = leerFila(k), error = errorPersona(o) || (repetido([...listaTry('pasaron'), ...listaTry('no_pasaron')]) ? `${o.nombre} ya está en la lista.` : '');
@@ -2157,15 +2156,13 @@ async function vistaActividad(cont) {
     $('#campo-try').onchange = ev => { if (ev.target.id === 'try-nadie') $('[data-lista="pasaron"]', f).hidden = ev.target.checked; };
     function errorPersona(o) {
       if (!planoNombre(o.nombre)) return 'Falta un nombre en el resultado de la try.';
-      if (modoTry === 'rango') return o.grado ? '' : `Falta el rango de ${o.nombre} en el resultado de la try.`;
-      if (!/^\d{1,8}$/.test(o.numero)) return `Falta el número de ${o.nombre} (solo cifras).`;
-      return o.discord ? '' : `Falta el Discord de ${o.nombre}.`;
+      return o.grado ? '' : `Falta el rango de ${o.nombre} en el resultado de la try.`;
     }
     const repetido = todos => todos.find((x, i) => planoNombre(x.nombre) && todos.findIndex(y => planoNombre(y.nombre) === planoNombre(x.nombre)) !== i);
     // Qué está mal en el resultado ('' si está bien)
     function errorTry() {
       const todos = [...listaTry('pasaron'), ...listaTry('no_pasaron')];
-      if (!todos.length) return nadie() ? '' : modoTry === 'esp' ? 'Poné quiénes ingresaron (número, nombre y Discord).' : 'Poné quiénes pasaron la try (rango y nombre).';
+      if (!todos.length) return nadie() ? '' : modoTry === 'esp' ? 'Poné quiénes ingresaron (rango y nombre).' : 'Poné quiénes pasaron la try (rango y nombre).';
       const mal = todos.map(errorPersona).find(Boolean), rep = repetido(todos);
       return mal || (rep ? `${rep.nombre} está repetido en el resultado de la try.` : '');
     }
@@ -2177,7 +2174,7 @@ async function vistaActividad(cont) {
       const [a, m, d] = f.fecha.value.split('-'), linea = '―――――――';
       return [`**「Legión: 21st」(${SIGLA_ESP[f.especializacion.value]}) **  `, linea, `**__Dia y Fecha:__ ** \`${d}/${m}/${a.slice(2)}\``, linea,
         `**( Staff ):** ${f.staff.value.replace(/\s+/g, ' ').trim()}`, linea, '- **Ingresaron**:',
-        ...(nadie() ? ['> Nadie'] : listaTry('pasaron').map(x => `> ${x.numero} ${x.nombre}  \`(DS: ${x.discord} )\``)), linea,
+        ...(nadie() ? ['> Nadie'] : listaTry('pasaron').map(x => `> ${x.grado} ${x.nombre}${x.discord ? `  \`(DS: ${x.discord} )\`` : ''}`)), linea,
         `_**Observación o Aclaración:**_ ${f.notas.value.trim() || 'Ninguna'}`].join('\n');
     }
     const informeAlDia = () => !!informe && !faltaInforme() && informe === textoInforme();
