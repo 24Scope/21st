@@ -390,17 +390,43 @@ a.sub:hover { color: var(--acento); text-decoration: underline; }
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; margin: 0 0 10px; }
 
 /* ------------------------------------------------------------ registrar actividad */
-/* Registrar actividad: tarjeta central + historial debajo */
-.actividad-centro { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
-.panel-actividad { width: 100%; max-width: 640px; margin: 0 auto; padding: 22px 24px; }
-.panel-actividad-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--borde); }
-.panel-actividad-cab h3 { margin: 0; font-size: 17px; }
-.chip-yo { font-size: 12.5px; color: var(--texto-2); background: var(--superficie-2); border: 1px solid var(--borde);
-  border-radius: 999px; padding: 4px 11px; }
-.chip-yo strong { color: var(--texto); }
-.fila-campos.tres { grid-template-columns: 2fr 1.2fr 1fr; }
-.historial-actividad { min-width: 0; }
+/* Registrar actividad / Informar inactividad: formulario y lo propio al lado; lo de toda la legión plegado abajo */
+.formu-pagina { max-width: 1120px; margin: 24px auto 0; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.formu-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.formu-cols.sola { grid-template-columns: minmax(0, 720px); justify-content: center; }
+.formu-tarjeta { padding: 24px 28px; }
+.formu-tarjeta .nom-cabecera p strong { color: var(--texto); }
+.formu-lado { padding: 20px; }
+.formu-lado-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.formu-lado-cab h3 { margin: 0; font-size: 15px; }
+.formu-lado-cab .btn-link { font-size: 12.5px; }
+.tipos-act { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tipos-act button { display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 8px 12px; text-align: left; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25;
+  color: var(--texto); cursor: pointer; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px; transition: border-color .15s, background .15s; }
+.tipos-act button i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.tipos-act button:hover { border-color: var(--borde-fuerte); }
+.tipos-act button.activo { border-color: var(--acento); background: var(--acento-suave); box-shadow: 0 0 0 1px var(--acento); }
+.mia { padding: 11px 13px; border: 1px solid var(--borde); border-left: 3px solid var(--c); border-radius: 10px; background: var(--superficie-2); display: grid; gap: 5px; }
+.mia + .mia { margin-top: 8px; }
+.mia.pasada { opacity: .65; }
+.mia-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mia-cab strong { font-size: 14px; }
+.mia-cab .tenue { font-size: 12px; }
+.mia-con { font-size: 12.5px; color: var(--texto-2); overflow-wrap: anywhere; }
+.mia-pie { display: flex; align-items: center; gap: 10px; font-size: 12.5px; min-height: 26px; flex-wrap: wrap; }
+.mia-pie .btn { margin-left: auto; }
+.mia-tiempo { color: var(--aviso, #eab308); }
+.formu-desplegable { padding: 0; }
+.formu-desplegable > summary { display: flex; align-items: baseline; gap: 12px; padding: 15px 20px; cursor: pointer; list-style: none; border-radius: inherit; }
+.formu-desplegable > summary::-webkit-details-marker { display: none; }
+.formu-desplegable > summary::after { content: '▾'; margin-left: auto; color: var(--texto-2); transition: transform .15s; }
+.formu-desplegable[open] > summary::after { transform: rotate(180deg); }
+.formu-desplegable > summary:hover strong { color: var(--acento-texto); }
+.formu-desplegable > summary .tenue { font-size: 13px; }
+.formu-desplegable > .herramientas, .formu-desplegable > .envoltorio-tabla { margin-left: 20px; margin-right: 20px; }
+.formu-desplegable > .envoltorio-tabla { max-width: calc(100% - 40px); margin-bottom: 20px; }
+@media (max-width: 1100px) { .formu-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .formu-pagina { margin-top: 0; } .formu-tarjeta { padding: 18px 16px; } .tipos-act { grid-template-columns: 1fr 1fr; } }
 /* Ascensos de tropas */
 .ascensos { display: grid; gap: 16px; max-width: 1100px; }
 .asc-carga h3, .asc-cab h3 { margin: 0; }
@@ -651,7 +677,6 @@ td.con-inact .insignia-inact { margin-left: 0; margin-right: 6px; }
 .res-nombre { flex: 1; font-weight: 600; }
 .res-cat { font-size: 11.5px; color: var(--texto-3); }
 .res-vacio { padding: 10px; text-align: center; font-size: 13px; color: var(--texto-3); }
-@media (max-width: 640px) { .fila-campos.tres { grid-template-columns: 1fr 1fr; } .fila-campos.tres > :first-child { grid-column: 1 / -1; } .panel-actividad { padding: 16px; } }
 .lista-acomp { max-height: 200px; overflow-y: auto; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 4px; background: var(--superficie); }
 .item-acomp { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .item-acomp:hover { background: var(--superficie-2); }

@@ -2018,7 +2018,9 @@ function registroAplica(registro, m) {
 const nombreColumna = (registro, clave) => CATEGORIAS[registro]?.columnas.find(c => c.clave === clave)?.nombre || clave;
 
 async function vistaActividad(cont) {
-  let [tipos, miembros, actividades] = await Promise.all([api.listarTiposActividad(), api.listarMiembros(), api.listarActividades()]);
+  const miId = estado.perfil.miembro_id;
+  let [tipos, miembros, actividades, mias] = await Promise.all([api.listarTiposActividad(), api.listarMiembros(), api.listarActividades(),
+    miId ? api.listarActividadesMiembro(miId) : Promise.resolve([])]);
   const porId = new Map(miembros.map(m => [m.id, m]));
   const yo = porId.get(estado.perfil.miembro_id);
   // Se puede marcar a miembros activos de Sargento en adelante y a élites de cualquier rango (igual que en la base)
@@ -2030,12 +2032,14 @@ async function vistaActividad(cont) {
   const verHistorial = yo?.categoria === 'comandantes';   // el historial completo solo lo ven los comandantes
 
   cont.innerHTML = `
-    <div class="actividad-centro">
-      <section class="tarjeta panel-actividad" id="panel-form"></section>
-      ${verHistorial ? `<section class="historial-actividad">
+    <div class="formu-pagina">
+      <div class="formu-cols ${yo ? '' : 'sola'}">
+        <section class="tarjeta formu-tarjeta" id="panel-form"></section>
+        ${yo ? `<aside class="tarjeta formu-lado"><div class="formu-lado-cab"><h3>Tus últimas actividades</h3><a class="btn-link" href="#/perfil">Ver en mi perfil</a></div>
+          <div id="mis-act"></div></aside>` : ''}
+      </div>
+      ${verHistorial ? `<details class="tarjeta formu-desplegable" id="det-historial"><summary><strong>Historial de actividades</strong><span class="tenue">Todas las cargadas en la legión</span></summary>
         <div class="herramientas">
-          <h3 style="margin:0;font-size:15px">Historial de actividades</h3>
-          <span class="espacio"></span>
           <select class="entrada" id="ver-act" style="max-width:200px;height:32px">
             <option value="todas">Todas</option><option value="mias">Solo las mías</option><option value="anuladas">Anuladas</option>
           </select>
@@ -2043,7 +2047,7 @@ async function vistaActividad(cont) {
         <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
           <th>Fecha</th><th>Actividad</th><th data-ancho-min="150" data-sin-cortar>Participantes</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Informe</th><th></th>
         </tr></thead><tbody id="cuerpo-act"></tbody></table></div>
-      </section>` : ''}
+      </details>` : ''}
     </div>`;
 
   /* ---------- formulario */
@@ -2055,15 +2059,14 @@ async function vistaActividad(cont) {
         Pedile a un administrador que la vincule desde <strong>Usuarios y rangos</strong>.</p>`;
       return;
     }
-    panel.innerHTML = `
-      <div class="panel-actividad-cab">
-        <h3>Registrar actividad</h3>
-        <span class="chip-yo">Cargás como <strong>${esc(yo.grado)} ${esc(yo.nombre)}</strong></span>
-      </div>
+    panel.innerHTML = `<header class="nom-cabecera"><span class="nom-icono">${iconoMenu('actividad')}</span>
+        <div><h2>Registrar actividad</h2><p>Cargás como <strong>${esc(yo.grado)} ${esc(yo.nombre)}</strong></p></div></header>
       <form id="form-act">
-        <div class="fila-campos tres">
-          <label class="campo"><span>Tipo de actividad</span>
-            <select name="tipo" required><option value="">— Elegir —</option>${tipos.filter(t => t.activo !== false).map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></label>
+        <div class="campo"><span>¿Qué actividad hiciste?</span>
+          <div class="tipos-act" id="tipos-act" role="radiogroup" aria-label="Tipo de actividad">${tipos.filter(t => t.activo !== false).map(t =>
+            `<button type="button" role="radio" aria-checked="false" data-tipo="${esc(t.id)}" style="--c:${COLOR_TIPO_ACT[t.id] || 'var(--acento)'}"><i></i>${esc(t.nombre)}</button>`).join('')}</div>
+          <select name="tipo" hidden><option value=""></option>${tipos.filter(t => t.activo !== false).map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></div>
+        <div class="fila-campos">
           <label class="campo"><span>Fecha</span><input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}"></label>
           <label class="campo"><span>Hora</span><input name="hora" type="time" value="${pad(new Date().getHours())}:${pad(new Date().getMinutes())}"></label>
         </div>
@@ -2092,6 +2095,12 @@ async function vistaActividad(cont) {
       </form>`;
 
     const f = $('#form-act');
+    $('#tipos-act').onclick = ev => {
+      const b = ev.target.closest('[data-tipo]'); if (!b || f.tipo.value === b.dataset.tipo) return;
+      f.tipo.value = b.dataset.tipo;
+      $$('[data-tipo]', f).forEach(x => { x.classList.toggle('activo', x === b); x.setAttribute('aria-checked', x === b); });
+      f.tipo.onchange();
+    };
     const seleccion = [];               // ids de los acompañantes, en el orden en que se eligieron
     const ayudantes = [];               // Try BU: oficiales y suboficiales que ayudaron
     const esTryBU = () => f.tipo.value === 'try_bu';
@@ -2232,6 +2241,7 @@ async function vistaActividad(cont) {
     actualizar();
     f.onsubmit = async ev => {
       ev.preventDefault();
+      if (!f.tipo.value) return aviso('Elegí qué actividad hiciste.', 'error');
       const link = f.link.value.trim();
       if (!/^https:\/\/([a-z]+\.)?(discord\.com|discordapp\.com)\//i.test(link)) return aviso('El link tiene que ser un enlace de Discord (https://discord.com/…).', 'error');
       const btn = $('#btn-enviar-act'); btn.disabled = true;
@@ -2240,12 +2250,32 @@ async function vistaActividad(cont) {
         const nueva = await api.registrarActividad({ tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, link, notas: f.notas.value.trim(),
           acompanantes: esTry() ? [] : elegidos(), especializacion: f.tipo.value === 'try_esp' ? f.especializacion.value : null,
           ayudantes: esTryBU() ? [...ayudantes] : [] });
-        actividades.unshift(nueva);
+        actividades.unshift(nueva); mias.unshift(nueva);
         aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.`);
-        pintarFormulario(); pintarHistorial();
+        pintarFormulario(); pintarMias(); pintarHistorial();
       } catch (e) { fallo(e); }
       finally { const b = $('#btn-enviar-act'); if (b) b.disabled = false; }
     };
+  }
+
+  /* ---------- mis últimas actividades: quien la cargó la puede anular durante los primeros minutos; los comandantes, siempre */
+  const minutosAnular = a => a.anulada || a.autor_perfil !== estado.perfil.id ? 0 : Math.max(0, MINUTOS_ANULAR - (Date.now() - new Date(a.creado_en)) / 60000);
+  const anulaSiempre = esAdmin() || yo?.categoria === 'comandantes';
+  function pintarMias() {
+    if (!$('#mis-act', cont)) return;
+    const lista = mias.filter(a => !a.anulada).sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 6);
+    $('#mis-act', cont).innerHTML = lista.length ? lista.map(a => {
+      const min = minutosAnular(a), con = a.participantes.filter(id => id !== yo.id);
+      const cuando = new Date(a.fecha + 'T00:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return `<div class="mia" style="--c:${COLOR_TIPO_ACT[a.tipo] || 'var(--acento)'}">
+        <div class="mia-cab"><strong>${esc(tipoDe(a.tipo)?.nombre || a.tipo)}${a.especializacion ? ` · ${esc(ESPECIALIZACIONES_TRY[a.especializacion] || a.especializacion)}` : ''}</strong>
+          <span class="tenue">${cuando}${a.hora ? ` · ${esc(a.hora)}` : ''}</span></div>
+        ${con.length ? `<div class="mia-con">Con ${con.map(id => esc(etiquetaMiembro(id))).join(', ')}</div>` : ''}
+        <div class="mia-pie"><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Informe ↗</a>
+          ${min ? `<span class="mia-tiempo">Podés anularla ${min < 1 ? 'menos de 1 min más' : `${Math.ceil(min)} min más`}</span>` : a.autor_perfil !== estado.perfil.id ? `<span class="tenue">La cargó ${esc(etiquetaMiembro(a.autor_miembro))}</span>` : ''}
+          ${min || anulaSiempre ? `<button class="btn chico peligro" data-anular="${a.id}">Anular</button>` : ''}</div>
+      </div>`;
+    }).join('') : '<div class="vacio-chico">Todavía no tenés actividades cargadas.</div>';
   }
 
   /* ---------- historial */
@@ -2268,16 +2298,28 @@ async function vistaActividad(cont) {
   }
 
   if (verHistorial) $('#ver-act').onchange = e => { filtro.ver = e.target.value; pintarHistorial(); };
-  if (verHistorial) $('#cuerpo-act').onclick = async ev => {
+  // La tabla se mide al abrir el desplegable (cerrada no tiene ancho)
+  if (verHistorial) $('#det-historial').ontoggle = ev => { if (ev.target.open) pintarHistorial(); };
+  $('.formu-pagina', cont).onclick = async ev => {
     const b = ev.target.closest('[data-anular]'); if (!b) return;
-    const a = actividades.find(x => x.id == b.dataset.anular);
+    const a = mias.find(x => x.id == b.dataset.anular) || actividades.find(x => x.id == b.dataset.anular);
     if (!await confirmar('Anular actividad', `Se va a anular "${tipoDe(a.tipo)?.nombre}" del ${new Date(a.fecha + 'T00:00:00').toLocaleDateString('es-AR')} y se descuenta de las tablas de ${a.participantes.length} participante${a.participantes.length === 1 ? '' : 's'}.`, 'Anular')) return;
-    try { Object.assign(a, await api.anularActividad(a.id)); pintarHistorial(); aviso('Actividad anulada y descontada.'); } catch (e) { fallo(e); }
+    try {
+      const n = await api.anularActividad(a.id);
+      [...mias, ...actividades].filter(x => x.id === a.id).forEach(x => Object.assign(x, n));
+      pintarMias(); pintarHistorial(); aviso('Actividad anulada y descontada.');
+    } catch (e) { fallo(e); pintarMias(); }
   };
   alSalir(cont, api.suscribir('actividades', async () => {
-    try { actividades = await api.listarActividades(); pintarHistorial(); } catch {}
+    try {
+      [actividades, mias] = await Promise.all([api.listarActividades(), miId ? api.listarActividadesMiembro(miId) : []]);
+      if (cont.isConnected) { pintarMias(); pintarHistorial(); }
+    } catch {}
   }));
+  const reloj = setInterval(() => { if (mias.some(a => minutosAnular(a)) || $('.mia-tiempo', cont)) pintarMias(); }, 20000);
+  alSalir(cont, () => clearInterval(reloj));
   pintarFormulario();
+  pintarMias();
   pintarHistorial();
 }
 
@@ -2694,18 +2736,13 @@ async function vistaInactividad(cont) {
   const filtro = { ver: 'activas' };
 
   cont.innerHTML = `
-    <div class="actividad-centro">
-      <section class="tarjeta panel-actividad" id="panel-inact"></section>
-      <section>
-        <h3 class="seccion-titulo" style="margin-top:0">Mis avisos de inactividad</h3>
-        <div class="envoltorio-tabla"><table class="datos"><thead><tr>
-          <th>Estado</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Aviso</th><th></th>
-        </tr></thead><tbody id="mis-inact"></tbody></table></div>
-      </section>
-      ${veTodo ? `<section>
+    <div class="formu-pagina">
+      <div class="formu-cols">
+        <section class="tarjeta formu-tarjeta" id="panel-inact"></section>
+        <aside class="tarjeta formu-lado"><div class="formu-lado-cab"><h3>Tus avisos</h3></div><div id="mis-inact"></div></aside>
+      </div>
+      ${veTodo ? `<details class="tarjeta formu-desplegable" id="det-inact"><summary><strong>Inactividades de la legión</strong><span class="tenue" id="n-inact"></span></summary>
         <div class="herramientas">
-          <h3 style="margin:0;font-size:15px">Inactividades de la legión</h3>
-          <span class="espacio"></span>
           <select class="entrada" id="ver-inact" style="max-width:200px;height:32px">
             <option value="activas">En curso y programadas</option><option value="todas">Todas</option>
           </select>
@@ -2713,7 +2750,7 @@ async function vistaInactividad(cont) {
         <div class="envoltorio-tabla"><table class="datos"><thead><tr>
           <th>Estado</th><th data-ancho-min="150" data-sin-cortar>Miembro</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Aviso</th><th></th>
         </tr></thead><tbody id="todas-inact"></tbody></table></div>
-      </section>` : ''}
+      </details>` : ''}
     </div>`;
 
   /* ---------- formulario */
@@ -2726,11 +2763,8 @@ async function vistaInactividad(cont) {
       return;
     }
     const hoy = fechaISO(new Date());
-    panel.innerHTML = `
-      <div class="panel-actividad-cab">
-        <h3>Informar inactividad</h3>
-        <span class="chip-yo">Informás como <strong>${esc(yo.grado)} ${esc(yo.nombre)}</strong></span>
-      </div>
+    panel.innerHTML = `<header class="nom-cabecera"><span class="nom-icono">${iconoMenu('inactividad')}</span>
+        <div><h2>Informar inactividad</h2><p>Informás como <strong>${esc(yo.grado)} ${esc(yo.nombre)}</strong></p></div></header>
       <form id="form-inact">
         <div class="campo"><span>Tipo de inactividad</span>
           <div class="opciones-tarjeta">${Object.entries(TIPOS_INACTIVIDAD).map(([k, t], i) => `
@@ -2799,29 +2833,41 @@ async function vistaInactividad(cont) {
 
   /* ---------- listados */
   const ordenar = l => l.sort((a, b) => (a.desde < b.desde ? 1 : a.desde > b.desde ? -1 : b.id - a.id));
-  function fila(x, conMiembro) {
+  const enVigor = x => !x.cancelada && estadoInactividad(x).txt !== 'Finalizada';   // primero las que están en curso o programadas
+  function tarjetaMia(x) {
+    const e = estadoInactividad(x), vigente = enVigor(x);
+    return `<div class="mia ${vigente ? '' : 'pasada'}" style="--c:${!vigente ? 'var(--borde-fuerte)' : x.tipo === 'total' ? 'var(--peligro)' : '#facc15'}">
+      <div class="mia-cab"><strong>${esc(TIPOS_INACTIVIDAD[x.tipo]?.nombre || x.tipo)}</strong><span class="etiqueta estado-inact ${e.clase}">${e.txt}</span></div>
+      <div class="mia-con">${fechaAR(x.desde)} al ${fechaAR(x.hasta)} · ${plural(diasEntre(x.desde, x.hasta), 'día', 'días')}</div>
+      <div class="mia-con">${esc(x.motivo)}</div>
+      <div class="mia-pie"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Aviso ↗</a>
+        ${vigente ? `<button class="btn chico" data-cancelar-inact="${x.id}">${e.txt === 'En curso' ? 'Terminar hoy' : 'Cancelar'}</button>` : ''}</div></div>`;
+  }
+  function fila(x) {
     const e = estadoInactividad(x);
     const puedeCancelar = !x.cancelada && e.txt !== 'Finalizada' && (x.autor_perfil === estado.perfil.id || veTodo);
     return `<tr class="${x.cancelada || e.txt === 'Finalizada' ? 'fila-inactiva' : ''}">
       <td><span class="etiqueta estado-inact ${e.clase}">${e.txt}</span></td>
-      ${conMiembro ? `<td><a class="link-perfil" href="#/perfil?id=${x.miembro_id}">${esc(etiqueta(x.miembro_id))}</a></td>` : ''}
+      <td><a class="link-perfil" href="#/perfil?id=${x.miembro_id}">${esc(etiqueta(x.miembro_id))}</a></td>
       <td>${esc(TIPOS_INACTIVIDAD[x.tipo]?.nombre || x.tipo)}</td>
       <td>${fechaAR(x.desde)}</td>
       <td>${fechaAR(x.hasta)}<span class="sub">${diasEntre(x.desde, x.hasta)} días</span></td>
       <td style="white-space:normal;min-width:180px;max-width:360px">${esc(x.motivo)}</td>
       <td><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a></td>
       <td class="acciones">${puedeCancelar ? `<button class="btn chico" data-cancelar-inact="${x.id}">${e.txt === 'En curso' ? 'Terminar hoy' : 'Cancelar'}</button>` : ''}
-        ${esAdmin() && conMiembro ? `<button class="btn chico peligro" data-borrar-inact="${x.id}">Borrar</button>` : ''}</td>
+        ${esAdmin() ? `<button class="btn chico peligro" data-borrar-inact="${x.id}">Borrar</button>` : ''}</td>
     </tr>`;
   }
   function pintarListas() {
     ordenar(lista);
     const mias = lista.filter(x => x.autor_perfil === estado.perfil.id);
-    $('#mis-inact').innerHTML = mias.length ? mias.map(x => fila(x, false)).join('')
-      : '<tr><td colspan="7" class="vacio">Todavía no informaste ninguna inactividad.</td></tr>';
+    $('#mis-inact', cont).innerHTML = mias.length ? mias.sort((a, b) => enVigor(b) - enVigor(a)).slice(0, 6).map(tarjetaMia).join('')
+      : '<div class="vacio-chico">Todavía no informaste ninguna inactividad.</div>';
     if (!veTodo) return;
+    const vigentes = lista.filter(x => !x.cancelada && x.hasta >= fechaISO(new Date())).length;
+    $('#n-inact', cont).textContent = vigentes ? `${vigentes} en curso o programada${vigentes === 1 ? '' : 's'}` : 'Ninguna en curso';
     const todas = lista.filter(x => filtro.ver === 'todas' || (!x.cancelada && x.hasta >= fechaISO(new Date())));
-    $('#todas-inact').innerHTML = todas.length ? todas.map(x => fila(x, true)).join('')
+    $('#todas-inact').innerHTML = todas.length ? todas.map(fila).join('')
       : `<tr><td colspan="8" class="vacio">${filtro.ver === 'todas' ? 'Nadie informó inactividad todavía.' : 'No hay inactividades en curso ni programadas.'}</td></tr>`;
   }
 
@@ -2843,9 +2889,10 @@ async function vistaInactividad(cont) {
       pintarListas();
     } catch (e) { fallo(e); }
   };
+  if (veTodo) $('#det-inact').ontoggle = ev => { if (ev.target.open) pintarListas(); };   // la tabla se mide al abrir
   if (veTodo) $('#ver-inact').onchange = e => { filtro.ver = e.target.value; pintarListas(); };
   alSalir(cont, api.suscribir('inactividades', async () => {
-    try { lista = await api.listarInactividades(); pintarListas(); } catch {}
+    try { lista = await api.listarInactividades(); if (cont.isConnected) pintarListas(); } catch {}
   }));
   pintarFormulario();
   pintarListas();
