@@ -369,8 +369,7 @@ async function vistaInicio(cont) {
 
   // ---------- Última Try BU: tarjeta propia, con quiénes la hicieron y cómo salió
   const t = tryBU[0];
-  const pasaron = t?.resultados?.pasaron || [], noPasaron = t?.resultados?.no_pasaron || [];
-  const chipsTry = (l, cls) => l.map(x => `<span class="trybu-chip ${cls}">${esc([x.grado, x.nombre].filter(Boolean).join(' '))}</span>`).join('');
+  const pasaron = t?.resultados?.pasaron || [];
   const fechaTry = t ? new Date(t.fecha + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const htmlTry = t ? `
     <section class="tarjeta inicio-bloque inicio-trybu" style="--c:${COLOR_TIPO_ACT.try_bu}">
@@ -387,10 +386,8 @@ async function vistaInicio(cont) {
         </div>
         <div class="trybu-res">
           <div class="trybu-num ok"><b>${pasaron.length}</b><span>Ingresaron</span></div>
-          <div class="trybu-num"><b>${noPasaron.length}</b><span>No ingresaron</span></div>
         </div>
       </div>
-      ${pasaron.length || noPasaron.length ? `<div class="trybu-chips">${chipsTry(pasaron, 'ok')}${chipsTry(noPasaron, 'no')}</div>` : ''}
     </section>` : '';
 
   // ---------- Top 3 del mes: solo las actividades que cuentan para el total (como en Revisión de actividad)
@@ -405,21 +402,20 @@ async function vistaInicio(cont) {
   const top = [...cuentas.values()].filter(c => porId.has(c.id))
     .sort((a, b) => b.n - a.n || porId.get(a.id).nombre.localeCompare(porId.get(b.id).nombre)).slice(0, 3);
   const maxTop = top[0]?.n || 1;
-  const detalleTop = c => Object.entries(c.tipos).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${tipoNombre(k)}`).join(' · ');
   const htmlTop = top.length ? `<ol class="top-lista">${top.map((c, i) => { const p = porId.get(c.id); return `
-    <li class="top-item" title="${esc(`${p.grado} ${p.nombre}: ${plural(c.n, 'actividad', 'actividades')} (${detalleTop(c)})`)}">
+    <li class="top-item" title="${esc(`${p.grado} ${p.nombre}: ${plural(c.n, 'actividad', 'actividades')} en total`)}">
       <span class="top-pos p${i + 1}">${i + 1}</span>
       <span class="top-retrato ${retratoDe(p, idsBU).tipo}">${imgRetrato(p, idsBU)}</span>
       <div class="top-cuerpo">
-        <div class="top-nombre"><a class="link-perfil" href="#/perfil?id=${p.id}">${esc(p.grado)} ${esc(p.nombre)}</a><b>${c.n}</b></div>
+        <div class="top-nombre"><a class="link-perfil" href="#/perfil?id=${p.id}">${esc(p.grado)} ${esc(p.nombre)}</a></div>
         <div class="top-barra" role="img" aria-label="${c.n} actividades"><span style="width:${Math.max(4, Math.round(c.n / maxTop * 100))}%"></span></div>
-        <small>${esc(detalleTop(c))}</small>
+        <small>Actividades totales: <b>${c.n}</b></small>
       </div>
     </li>`; }).join('')}</ol>`
     : '<div class="vacio-chico">Todavía nadie registró actividades que cuenten este mes.</div>';
 
   // ---------- Actividad reciente
-  const lista = ultimas.filter(a => a.id !== t?.id).slice(0, 5);
+  const lista = ultimas.filter(a => a.id !== t?.id).slice(0, 4);
   const htmlRecientes = lista.length ? `<ul class="reciente-lista">${lista.map(a => `
     <li>
       <div class="reciente-cab">${etiquetaTipoAct(a.tipo, nombreAct(a))}<span class="dato-etiqueta">${diaCorto(a.fecha)}${a.hora ? ' · ' + esc(a.hora) : ''}</span></div>
@@ -2179,7 +2175,7 @@ async function vistaActividad(cont) {
       $('#campo-try').hidden = !modo;
       if (modo === modoTry) return;
       modoTry = modo; resTry = {};
-      $('#try-cols').innerHTML = !modo ? '' : [['pasaron', 'Ingresaron'], ['no_pasaron', 'No ingresaron']].map(([k, t]) => { resTry[k] = []; uidFila[k] = 'p' + proximoUid++;
+      $('#try-cols').innerHTML = !modo ? '' : [['pasaron', 'Ingresaron'], ...(modo === 'bu' ? [] : [['no_pasaron', 'No ingresaron']])].map(([k, t]) => { resTry[k] = []; uidFila[k] = 'p' + proximoUid++;
         return `<div class="try-lista ${k}" data-lista="${k}"><div class="try-cab"><i></i>${t}</div><div class="try-chips" hidden></div>
           <div class="try-fila ${modo}">${HTML_TRY[modo].map(x => CAMPO_TRY[x]).join('')}<button type="button" class="btn chico" data-mas aria-label="Agregar" title="Agregar">+</button></div></div>`; }).join('');
     }
@@ -2233,7 +2229,7 @@ async function vistaActividad(cont) {
         return ['**__「Legión: 21st - Tryout de Blackout Unit (BU)」__**', `- **Dia y Fecha:** ${dia}`,
           `- **Realizadores:** ${[yo.id, ...elegidos()].map(arroba).join(' ')}`,
           `- **Ayudantes:** ${ayudantes.length ? ayudantes.map(id => porId.get(id).nombre).join(', ') : 'Ninguno'}`,
-          `- **Staff:** \`${staff}\``, ...gente('pasaron', 'Ingresaron'), ...gente('no_pasaron', 'No ingresaron')].join('\n');
+          `- **Staff:** \`${staff}\``, ...gente('pasaron', 'Ingresaron')].join('\n');
       }
       const quien = `> ${p.grado ? p.grado + ' ' : ''}${p.nombre}${p.discord ? `  \`(DS: ${p.discord} )\`` : ''}`, entro = p.lista === 'pasaron';
       const quienes = [entro ? '- **Ingresaron**:' : '- **No Ingresaron**:', quien];
