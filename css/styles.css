@@ -922,7 +922,51 @@ body.ordenando .barra-superior::after { width: 100%; }
   background: var(--superficie-2); color: var(--texto-2); text-decoration: none; font-size: 13px; transition: border-color .15s; }
 .inicio-stat:hover { border-color: var(--acento); }
 .inicio-stat b { font-size: 22px; color: var(--texto); font-variant-numeric: tabular-nums; line-height: 1; }
-.inicio-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.inicio-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 16px; align-items: stretch;
+  grid-template-areas: "anuncios agenda" "trybu agenda" "reciente top"; grid-template-rows: auto auto 1fr; min-height: calc(100vh - 210px); }
+.inicio-grid.sin-try { grid-template-areas: "anuncios agenda" "reciente top"; grid-template-rows: auto 1fr; }
+.inicio-anuncios { grid-area: anuncios; } .inicio-trybu { grid-area: trybu; } .inicio-agenda { grid-area: agenda; }
+.inicio-reciente { grid-area: reciente; } .inicio-top { grid-area: top; }
+.inicio-grid > * { min-width: 0; }
+.inicio-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--texto-2); }
+/* última Try BU */
+.inicio-trybu { border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  background: radial-gradient(500px 180px at 0% 0%, color-mix(in srgb, var(--c) 28%, transparent), transparent 75%), linear-gradient(180deg, #282a40, var(--superficie)); }
+.trybu-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.trybu-sobre { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 55%, #fff); margin-bottom: 3px; }
+.inicio-trybu h3 { font-size: 17px; }
+.inicio-trybu h3 small { font-weight: 500; color: var(--texto-2); font-size: 14px; }
+.trybu-cuerpo { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.trybu-gente { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.trybu-res { display: flex; gap: 10px; }
+.trybu-num { display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--borde); background: var(--superficie-2); }
+.trybu-num b { font-family: var(--fuente-titulo); font-weight: 400; font-size: 26px; line-height: 1; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.trybu-num.ok b { color: var(--texto); }
+.trybu-num span { font-size: 12px; color: var(--texto-2); margin-top: 4px; }
+.trybu-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.trybu-chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie-2); }
+.trybu-chip.ok { border-color: rgba(74, 222, 128, .35); background: rgba(74, 222, 128, .1); }
+.trybu-chip.ok::before { content: '✓ '; color: var(--exito); }
+.trybu-chip.no { color: var(--texto-2); }
+.trybu-chip.no::before { content: '✕ '; color: var(--texto-3); }
+/* top 3 del mes */
+.top-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.top-item { display: flex; align-items: center; gap: 12px; }
+.top-pos { flex: none; width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700;
+  background: var(--superficie-2); border: 1px solid var(--borde-fuerte); color: var(--texto-2); }
+.top-pos.p1 { background: var(--acento); border-color: var(--acento); color: #fff; box-shadow: 0 0 12px var(--brillo); }
+.top-retrato { flex: none; width: 42px; height: 42px; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #3a3d5c, #1c1d2e 75%); border: 1px solid var(--borde-fuerte); }
+.top-retrato.bu { background: radial-gradient(circle at 50% 35%, #3b3140, #19181f 75%); }
+.top-retrato img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.top-cuerpo { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.top-nombre { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13.5px; font-weight: 600; }
+.top-nombre a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-nombre b { font-variant-numeric: tabular-nums; font-size: 15px; }
+.top-barra { height: 8px; border-radius: 4px; background: var(--superficie-2); overflow: hidden; }
+.top-barra span { display: block; height: 100%; border-radius: 4px; background: var(--acento); }
+.top-item:first-child .top-barra span { box-shadow: 0 0 10px var(--brillo); }
+.top-cuerpo small { font-size: 11.5px; color: var(--texto-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inicio-col { display: grid; gap: 16px; min-width: 0; }
 .inicio-bloque { padding: 16px 18px; }
 .inicio-bloque h3 { margin: 0; font-size: 15px; }
@@ -952,7 +996,7 @@ body.ordenando .barra-superior::after { width: 100%; }
 .reciente-quien { display: flex; gap: 10px; font-size: 13.5px; margin-top: 2px; }
 .reciente-quien > span:first-child { flex: none; min-width: 96px; color: var(--texto-2); }
 /* agenda */
-.inicio-agenda { position: sticky; top: 0; }
+
 .agenda-dia { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-2); margin: 12px 0 6px; }
 .agenda-dia:nth-child(2) { margin-top: 0; }
 .agenda-dia small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 4px; color: var(--texto-3); }
@@ -966,7 +1010,11 @@ body.ordenando .barra-superior::after { width: 100%; }
 .agenda-info small { font-size: 12px; color: var(--texto-2); }
 .agenda-mas { display: block; text-align: center; margin-top: 8px; font-size: 13px; color: var(--texto-2); text-decoration: none; }
 .agenda-mas:hover { color: var(--acento-texto); }
-@media (max-width: 1000px) { .inicio-grid { grid-template-columns: 1fr; } .inicio-agenda { position: static; } }
+@media (max-width: 1000px) {
+  .inicio-grid, .inicio-grid.sin-try { grid-template-columns: 1fr; grid-template-rows: none; min-height: 0;
+    grid-template-areas: "anuncios" "trybu" "agenda" "top" "reciente"; }
+  .inicio-grid.sin-try { grid-template-areas: "anuncios" "agenda" "top" "reciente"; }
+}
 @media (max-width: 560px) { .inicio-hero { padding: 14px 16px; } .inicio-stat { flex: 1; } }
 
 /* Anuncios */
