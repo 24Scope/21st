@@ -49,7 +49,40 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const fechaISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const esAdmin = () => (estado.perfil?.rango ?? 0) >= RANGO_ADMIN;
-const puedeEditar = () => esAdmin() || estado.ajustes.modo_abierto === true;
+const miRango = () => estado.perfil?.rango ?? 0;
+const soyElite = () => !!ELITES[estado.miembro?.elite];
+// Planillas: Actividad BU la edita oficial en adelante; el resto, comandante en adelante (igual que en la base)
+const puedeEditarSeccion = id => esAdmin() || miRango() >= 6 || (id === 'bu' && miRango() >= 4);
+const puedeEditar = () => puedeEditarSeccion(estado.seccion);
+// Qué actividades puede registrar cada rango (la base controla lo mismo en registrar_actividad)
+function puedeTipoActividad(tipo, enBU) {
+  const r = miRango();
+  if (r < 2) return false;
+  if (r >= 6) return true;
+  switch (tipo) {
+    case 'ent_esp': case 'try_esp': return soyElite();
+    case 'ent_21': case 'rol_pj': case 'minirol': case 'try_21': return r >= 3;
+    case 'ent_bu': return r >= 3 && enBU;
+    case 'try_bu': return r >= 4;
+    default: return false;
+  }
+}
+// Qué actividades puede reclamar cada rango en el calendario
+function puedeTipoEvento(nombre, enBU) {
+  const r = miRango();
+  if (r < 2) return false;
+  if (r >= 6) return true;
+  switch (nombre) {
+    case 'Capacitación élite': return soyElite();
+    case 'Entrenamiento 21': case 'Rol de PJ': case 'Mini rol': return r >= 3;
+    case 'Entrenamiento BU': return r >= 4 || (r >= 3 && enBU);
+    case 'Try Blackout Unit': case 'Misión': return r >= 4;
+    default: return false;   // Reunión: comandante en adelante
+  }
+}
+// Perfiles ajenos: oficial en adelante ve a élites, suboficiales y de ahí para abajo; comandante en adelante, a todos
+const puedeVerPerfil = m => !!m && (m.id === estado.perfil.miembro_id || esAdmin() || miRango() >= 6
+  || (miRango() >= 4 && !['oficiales', 'comandantes'].includes(m.categoria)));
 const nombreRango = r => RANGOS[r] || `Rango ${r}`;
 const colorTipo = t => (TIPOS_EVENTO.find(x => x.nombre === t) || { color: '#64748b' }).color;
 // Cuándo termina una actividad del calendario: a su hora de fin (si es menor que la de inicio, al día siguiente);
@@ -225,12 +258,15 @@ async function entrarApp(perfil) {
   $('#app').hidden = false;
   $('#usuario-nombre').textContent = perfil.nombre;
   $('#usuario-rango').textContent = nombreRango(perfil.rango);
-  if (perfil.miembro_id) api.listarMiembros().then(ms => {
-    const m = ms.find(x => x.id === perfil.miembro_id);
-    if (m) { $('#usuario-rango').textContent = `${nombreRango(perfil.rango)} · ${m.grado} ${m.nombre}`; pintarAvatarUsuario(m); }
-  }).catch(() => {});
   $('#usuario-avatar').textContent = (perfil.nombre || '?').trim().charAt(0).toUpperCase();
-  pintarChipPermiso();
+  estado.miembro = null;
+  if (perfil.miembro_id) {
+    try {
+      const m = (await api.listarMiembros()).find(x => x.id === perfil.miembro_id);
+      if (m) { estado.miembro = m; $('#usuario-rango').textContent = `${nombreRango(perfil.rango)} · ${m.grado} ${m.nombre}`; pintarAvatarUsuario(m); }
+    } catch {}
+  }
+  iniciarReloj();
   pintarMenu();
   navegar();
   actualizarPendientes();
@@ -248,10 +284,13 @@ async function actualizarPendientes() {
   } catch {}
 }
 
-function pintarChipPermiso() {
-  const chip = $('#chip-permiso');
-  chip.textContent = puedeEditar() ? 'Puede editar' : 'Solo lectura';
-  chip.className = 'chip' + (puedeEditar() ? ' ok' : '');
+// Hora de Argentina (la del servidor de referencia) en la barra de arriba
+let relojArg = null;
+function iniciarReloj() {
+  const el = $('#reloj-arg'); if (!el || relojArg) return;
+  const fmt = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const pintar = () => { el.innerHTML = `<span class="reloj-hora">${fmt.format(new Date())}</span><span class="reloj-zona">ARG</span>`; };
+  pintar(); relojArg = setInterval(pintar, 1000);
 }
 
 function seccionesVisibles() {
@@ -272,6 +311,13 @@ function navegar() {
   const [id, consulta] = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?');
   estado.params = new URLSearchParams(consulta || '');
   const sec = seccionesVisibles().find(s => s.id === id) || seccionesVisibles()[0];
+  if (!sec) {
+    $('#titulo-seccion').textContent = 'Sin acceso';
+    $('#contenido').innerHTML = `<div class="sin-acceso tarjeta"><h2>Sin acceso al panel</h2>
+      <p>El panel de control es para élites y para sargentos en adelante. Tu cuenta (${esc(nombreRango(miRango()))}) todavía no tiene acceso.</p>
+      <p class="tenue">Si ascendiste o te asignaron una élite, pedile a un administrador que actualice tu cuenta. Para salir, usá el botón de abajo a la izquierda.</p></div>`;
+    return;
+  }
   estado.seccion = sec.id;
   estado.limpiezas.forEach(f => { try { f(); } catch {} });
   estado.limpiezas = [];
@@ -680,7 +726,7 @@ async function vistaRegistro(cat, cont) {
   const conVista = REGISTROS_CON_VISTA.includes(cat);
   const claveModo = 'bd21_modo_' + cat;
   hoja.modo = 'planilla';
-  if (conVista) { hoja.modo = 'ver'; try { if (localStorage.getItem(claveModo) === 'planilla') hoja.modo = 'planilla'; } catch {} }
+  if (conVista) { hoja.modo = 'ver'; try { if (puedeEditarSeccion(cat) && localStorage.getItem(claveModo) === 'planilla') hoja.modo = 'planilla'; } catch {} }
   estado.periodos = estado.periodos || {};
   if (config.periodo && !estado.periodos[cat]) estado.periodos[cat] = periodoDe(config, new Date());
 
@@ -694,9 +740,9 @@ async function vistaRegistro(cat, cont) {
     <div class="herramientas">
       ${navegacion}
       <span class="espacio"></span>
-      ${conVista ? `<div class="selector-modo" role="tablist" aria-label="Modo">
+      ${conVista && puedeEditar() ? `<div class="selector-modo" role="tablist" aria-label="Modo">
         <button data-modo="ver" role="tab">👁 Vista</button>
-        <button data-modo="planilla" role="tab">✎ ${puedeEditar() ? 'Editar planilla' : 'Planilla'}</button></div>` : ''}
+        <button data-modo="planilla" role="tab">✎ Editar planilla</button></div>` : conVista ? '<span class="chip">👁 Solo lectura</span>' : ''}
       ${config.plantel ? `<button class="btn chico" id="btn-nombres" title="Agregar, editar o quitar nombres de la planilla de este mes">👥 Nombres</button>` : ''}
       <button class="btn chico" id="btn-bloq-celda" title="Bloquear o desbloquear la celda seleccionada (Ctrl+B)">🔒 Bloquear celda</button>
       <button class="btn chico" id="btn-bloq-mes">Bloquear ${textoMes}</button>
@@ -1680,7 +1726,9 @@ async function vistaMiembros(cont) {
 
 /* ============================================================ CALENDARIO */
 async function vistaCalendario(cont) {
-  const editable = puedeEditar();
+  const enBU = estado.perfil.miembro_id ? (await idsBUActual()).has(estado.perfil.miembro_id) : false;
+  const tiposPropios = TIPOS_EVENTO.filter(t => puedeTipoEvento(t.nombre, enBU));
+  const editable = tiposPropios.length > 0;
   // El calendario ocupa todo el alto; el mes, el día elegido y la leyenda de colores van en la columna de la derecha
   cont.innerHTML = `
     <div class="cal-layout">
@@ -1773,7 +1821,8 @@ async function vistaCalendario(cont) {
 
   function formulario(e) {
     const soloVer = e.id ? !puedoEditarEv(e) : !editable;
-    const opciones = TIPOS_EVENTO.map(t => `<option ${t.nombre === e.tipo ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
+    const opciones = TIPOS_EVENTO.filter(t => t.nombre === e.tipo || puedeTipoEvento(t.nombre, enBU))
+      .map(t => `<option ${t.nombre === e.tipo ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
     abrirModal(soloVer ? e.titulo : (e.id ? 'Editar actividad' : 'Nueva actividad'), soloVer ? `
       <p class="dato-etiqueta" style="margin:0 0 6px"><i class="punto" style="display:inline-block;background:${colorTipo(e.tipo)}"></i> ${esc(nombreTipoEv(e))}</p>
       <p style="margin:0 0 12px"><strong>${esc(new Date(e.fecha + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</strong>${e.hora ? ' · ' + esc(horarioEv(e)) : ''}</p>
@@ -1891,7 +1940,7 @@ async function vistaCalendario(cont) {
 
   const horaActual = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const unaHoraDespues = h => { const [a, b] = h.split(':').map(Number); return `${pad((a + 1) % 24)}:${pad(b)}`; };
-  const nuevo = fecha => ({ titulo: '', fecha, hora: horaActual(), hora_fin: unaHoraDespues(horaActual()), tipo: TIPOS_EVENTO[0]?.nombre || '', descripcion: '',
+  const nuevo = fecha => ({ titulo: '', fecha, hora: horaActual(), hora_fin: unaHoraDespues(horaActual()), tipo: tiposPropios[0]?.nombre || '', descripcion: '',
     organizadores: estado.perfil.miembro_id ? [estado.perfil.miembro_id] : [] });
   $$('[data-mov]', cont).forEach(b => b.onclick = () => {
     const d = new Date(estado.cal.anio, estado.cal.mes - 1 + +b.dataset.mov, 1);
@@ -2069,8 +2118,10 @@ const nombreColumna = (registro, clave) => CATEGORIAS[registro]?.columnas.find(c
 
 async function vistaActividad(cont) {
   const miId = estado.perfil.miembro_id;
-  let [tipos, miembros, mias] = await Promise.all([api.listarTiposActividad(), api.listarMiembros(),
-    miId ? api.listarActividadesMiembro(miId) : Promise.resolve([])]);
+  let [tipos, miembros, mias, idsBUAct] = await Promise.all([api.listarTiposActividad(), api.listarMiembros(),
+    miId ? api.listarActividadesMiembro(miId) : Promise.resolve([]), idsBUActual()]);
+  // Solo los tipos que su rango puede registrar
+  const tiposUsables = tipos.filter(t => t.activo !== false && puedeTipoActividad(t.id, !!miId && idsBUAct.has(miId)));
   const porId = new Map(miembros.map(m => [m.id, m]));
   const yo = porId.get(estado.perfil.miembro_id);
   // Se puede marcar a miembros activos de Sargento en adelante y a élites de cualquier rango (igual que en la base)
@@ -2101,9 +2152,9 @@ async function vistaActividad(cont) {
         <div><h2>Registrar actividad</h2><p>Cargás como <strong>${esc(yo.grado)} ${esc(yo.nombre)}</strong></p></div></header>
       <form id="form-act">
         <div class="campo"><span>¿Qué actividad hiciste?</span>
-          <div class="tipos-act" id="tipos-act" role="radiogroup" aria-label="Tipo de actividad">${tipos.filter(t => t.activo !== false).map(t =>
+          <div class="tipos-act" id="tipos-act" role="radiogroup" aria-label="Tipo de actividad">${tiposUsables.map(t =>
             `<button type="button" role="radio" aria-checked="false" data-tipo="${esc(t.id)}" style="--c:${COLOR_TIPO_ACT[t.id] || 'var(--acento)'}"><i></i>${esc(t.nombre)}</button>`).join('')}</div>
-          <select name="tipo" hidden><option value=""></option>${tipos.filter(t => t.activo !== false).map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></div>
+          <select name="tipo" hidden><option value=""></option>${tiposUsables.map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></div>
         <div class="fila-campos">
           <label class="campo"><span>Fecha</span><input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}"></label>
           <label class="campo"><span>Hora</span><input name="hora" type="time" value="${pad(new Date().getHours())}:${pad(new Date().getMinutes())}"></label>
@@ -2603,6 +2654,12 @@ async function vistaPerfil(cont) {
   const porId = new Map(miembros.map(m => [m.id, m]));
   const m = porId.get(miembroId);
   if (!m) { cont.innerHTML = '<div class="vacio">Ese miembro no existe o fue borrado.</div>'; return; }
+  if (!puedeVerPerfil(m)) {
+    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Perfil privado</h2>
+      <p>No podés ver el perfil de ${esc(m.grado)} ${esc(m.nombre)}. Los oficiales ven los perfiles de élites y suboficiales, y los comandantes los de todos.</p>
+      <a class="btn" href="#/perfil">Ir a mi perfil</a></div>`;
+    return;
+  }
   const etiqueta = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : `#${id}`; };
   const tipoNombre = id => tipos.find(t => t.id === id)?.nombre || id;
   const cuenta = perfiles.find(p => p.miembro_id === m.id);
@@ -4628,11 +4685,6 @@ async function vistaUsuarios(cont) {
 
   cont.innerHTML = `
     <section class="tarjeta pendientes" id="pendientes"></section>
-    <div class="tarjeta" style="margin-bottom:18px">
-      <label class="interruptor"><input type="checkbox" id="modo-abierto" ${estado.ajustes.modo_abierto === true ? 'checked' : ''}>
-        <span><strong>Modo abierto</strong><br><span style="color:var(--texto-2)">Mientras esté activo, cualquier cuenta registrada puede editar tablas, miembros, calendario y reglamento.
-        Desactivalo cuando quieras que solo las cuentas con ${esc(nombreRango(RANGO_ADMIN))} editen (el resto queda en solo lectura).</span></span></label>
-    </div>
     <div class="envoltorio-tabla"><table class="datos"><thead><tr><th data-ancho-min="150" data-sin-cortar>Cuenta</th><th>Email</th><th>Rango web</th><th>Rango militar</th><th>Miembro vinculado</th><th>Registrado</th><th></th></tr></thead>
     <tbody id="cuerpo-usuarios"></tbody></table></div>
     <p class="ayuda">Cada cuenta va vinculada a su miembro de la legión (élites y de Sargento para arriba); un miembro solo puede tener una cuenta.
@@ -4864,10 +4916,6 @@ async function vistaUsuarios(cont) {
     try { perfiles = await api.listarPerfiles(); pintar(); } catch {}
   }));
 
-  $('#modo-abierto').onchange = async ev => {
-    try { await api.guardarAjuste('modo_abierto', ev.target.checked); estado.ajustes.modo_abierto = ev.target.checked; pintarChipPermiso(); aviso('Ajuste guardado.'); }
-    catch (e) { fallo(e); ev.target.checked = !ev.target.checked; }
-  };
   pintar();
 }
 

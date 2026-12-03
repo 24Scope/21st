@@ -211,30 +211,29 @@ const TIPOS_EVENTO = [
 /* Especialidades de la Capacitación élite */
 const ESPECIALIDADES_CAP = { asalto: 'Asalto', apoyo: 'Apoyo', recon: 'Recon' };
 
-/* 7) SECCIONES DEL MENÚ Y RANGO MÍNIMO PARA VERLAS
-   De momento todo está en 1 (cualquier cuenta ve todo).
-   Más adelante podés subir un número a 2 para que solo lo vean administradores. */
+/* 7) SECCIONES DEL MENÚ Y RANGO WEB MÍNIMO PARA VERLAS Y USARLAS (la base controla lo mismo)
+   Principal: élite o sargento en adelante (2). Oficialidad: subteniente en adelante (4). Comandancia: comandante en adelante (6). */
 const SECCIONES = [
-  { id: 'inicio',       titulo: 'Inicio',                            icono: '▦', grupo: 'Principal',    rangoMinimo: 1 },
+  { id: 'inicio',       titulo: 'Inicio',                            icono: '▦', grupo: 'Principal',    rangoMinimo: 2 },
   // enMenu: false = no aparece en el menú lateral (se entra desde otra sección)
-  { id: 'anuncios',     titulo: 'Anuncios',                          icono: '✉', grupo: 'Principal',    rangoMinimo: 1, enMenu: false },
-  { id: 'perfil',       titulo: 'Mi perfil',                         icono: '◉', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'escalafon',    titulo: 'Escalafón militar',                 icono: '≡', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'calendario',   titulo: 'Calendario',                        icono: '▤', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'reglamento',   titulo: 'Reglamento del calendario',         icono: '§', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'actividad',    titulo: 'Registrar actividad',               icono: '✚', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'inactividad',  titulo: 'Informar inactividad',              icono: '☾', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'foro',         titulo: 'Reporte de bugs',                   icono: '✎', grupo: 'Principal',    rangoMinimo: 1 },
-  { id: 'suboficiales', titulo: 'Actividad Suboficiales',            icono: '◆', grupo: 'Oficialidad',  rangoMinimo: 1 },
-  { id: 'elites',       titulo: 'Actividad Élites',                  icono: '▲', grupo: 'Oficialidad',  rangoMinimo: 1 },
-  { id: 'bu',           titulo: 'Actividad BU',                      icono: '⬢', grupo: 'Oficialidad',  rangoMinimo: 1 },
-  { id: 'ascensos',     titulo: 'Herramienta de ascensos',           icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 1 },
-  { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 1 },
+  { id: 'anuncios',     titulo: 'Anuncios',                          icono: '✉', grupo: 'Principal',    rangoMinimo: 2, enMenu: false },
+  { id: 'perfil',       titulo: 'Mi perfil',                         icono: '◉', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'escalafon',    titulo: 'Escalafón militar',                 icono: '≡', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'calendario',   titulo: 'Calendario',                        icono: '▤', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'reglamento',   titulo: 'Reglamento del calendario',         icono: '§', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'actividad',    titulo: 'Registrar actividad',               icono: '✚', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'inactividad',  titulo: 'Informar inactividad',              icono: '☾', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'foro',         titulo: 'Reporte de bugs',                   icono: '✎', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'suboficiales', titulo: 'Actividad Suboficiales',            icono: '◆', grupo: 'Oficialidad',  rangoMinimo: 4 },
+  { id: 'elites',       titulo: 'Actividad Élites',                  icono: '▲', grupo: 'Oficialidad',  rangoMinimo: 4 },
+  { id: 'bu',           titulo: 'Actividad BU',                      icono: '⬢', grupo: 'Oficialidad',  rangoMinimo: 4 },
+  { id: 'ascensos',     titulo: 'Herramienta de ascensos',           icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 4 },
+  { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 4 },
   // Ocultas por ahora (oculta: true). Para volver a mostrarlas, sacá "oculta: true".
-  { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 1, oculta: true },
-  { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 1, oculta: true },
-  { id: 'miembros',     titulo: 'Miembros de la legión',             icono: '☰', grupo: 'Comandancia',  rangoMinimo: 1 },
-  { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 1 },
-  { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 1 },
+  { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 4, oculta: true },
+  { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 4, oculta: true },
+  { id: 'miembros',     titulo: 'Miembros de la legión',             icono: '☰', grupo: 'Comandancia',  rangoMinimo: 6 },
+  { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 6 },
+  { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'usuarios',     titulo: 'Usuarios y rangos',                 icono: '⚙', grupo: 'Comandancia',  rangoMinimo: 8 },
 ];
