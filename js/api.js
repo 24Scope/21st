@@ -46,6 +46,10 @@ function crearApiSupabase() {
       return perfilDe(d.user);
     },
     async salir() { await sb.auth.signOut(); },
+    async salirDeTodos() { ok(await sb.auth.signOut({ scope: 'global' })); },
+    // Cambio de contraseña con un código que llega al mail de la cuenta
+    async enviarCodigoSeguridad() { ok(await sb.auth.reauthenticate()); },
+    async cambiarContrasena(pass, codigo) { ok(await sb.auth.updateUser({ password: pass, nonce: codigo })); },
     async sesionActual() {
       const { data } = await sb.auth.getSession();
       return data.session ? perfilDe(data.session.user) : null;
@@ -337,6 +341,9 @@ function crearApiDemo() {
       return perfil(u);
     },
     async salir() { try { localStorage.removeItem(SESION); } catch {} },
+    async salirDeTodos() { try { localStorage.removeItem(SESION); } catch {} },
+    async enviarCodigoSeguridad() {},
+    async cambiarContrasena() { throw new Error('En el modo demo no se puede cambiar la contraseña.'); },
     async sesionActual() { return perfil(usuarioActual(leer())); },
 
     async listarPerfiles() { return leer().usuarios.map(perfil); },

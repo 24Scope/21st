@@ -95,7 +95,7 @@ function abrirModal(titulo, html, alMontar) {
   const primero = $('#modal-cuerpo input, #modal-cuerpo select, #modal-cuerpo textarea');
   primero && primero.focus();
 }
-function cerrarModal() { $('#modal-fondo').hidden = true; $('#modal-cuerpo').innerHTML = ''; }
+function cerrarModal() { $('#modal-fondo').hidden = true; $('#modal-cuerpo').innerHTML = ''; $('#modal-fondo .modal').classList.remove('modal-config'); }
 
 function confirmar(titulo, mensaje, textoBoton = 'Confirmar') {
   return new Promise(resolver => {
@@ -2409,7 +2409,7 @@ async function vistaActividad(cont) {
   const anulaSiempre = esAdmin() || yo?.categoria === 'comandantes';
   function pintarMias() {
     if (!$('#mis-act', cont)) return;
-    const lista = mias.filter(a => !a.anulada).sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 6);
+    const lista = mias.filter(a => !a.anulada).sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 4);
     $('#mis-act', cont).innerHTML = lista.length ? lista.map(a => {
       const min = minutosAnular(a), con = a.participantes.filter(id => id !== yo.id);
       const cuando = new Date(a.fecha + 'T00:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -2453,14 +2453,94 @@ const MINUTOS_ANULAR = 10;
 const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', 'minirol'];   // igual que en la función anular_actividad de la base
 // Totales del resumen mensual: cada uno suma estas columnas en estos registros
 const TOTALES_PERFIL = [
-  { titulo: 'Actividad total', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
-  { titulo: 'Entrenamientos', cols: { oficiales: ['ents_21', 'ents_esp', 'ents_bu'], suboficiales: ['ents_21', 'ents_esp', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
-  { titulo: 'Roles de PJ', cols: { oficiales: ['roles_pj'], suboficiales: ['roles_pj'], cabos: ['roles_pj'], soldados: ['roles_pj'] } },
-  { titulo: 'Miniroles', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
-  { titulo: 'Trys', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
-  { titulo: 'Capacitaciones', cols: { elites: ['n_cap'], bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] } },
-  { titulo: 'Actividad BU', calc: { bu: 'total' } },
+  { titulo: 'Actividad total', destacado: true, color: 'var(--acento)', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
+  { titulo: 'Entrenamientos', color: '#c026d3', cols: { oficiales: ['ents_21', 'ents_esp', 'ents_bu'], suboficiales: ['ents_21', 'ents_esp', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
+  { titulo: 'Roles de PJ', color: '#e879f9', cols: { oficiales: ['roles_pj'], suboficiales: ['roles_pj'], cabos: ['roles_pj'], soldados: ['roles_pj'] } },
+  { titulo: 'Miniroles', color: '#facc15', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
+  { titulo: 'Trys', color: '#94a3b8', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
+  { titulo: 'Capacitaciones', color: '#38bdf8', cols: { elites: ['n_cap'], bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] } },
+  { titulo: 'Actividad BU', color: '#7c3aed', calc: { bu: 'total' } },
 ];
+// "2 años y 3 meses" desde el ingreso
+function antiguedad(desde) {
+  const h = new Date();
+  let meses = (h.getFullYear() - desde.getFullYear()) * 12 + h.getMonth() - desde.getMonth() - (h.getDate() < desde.getDate() ? 1 : 0);
+  if (meses < 1) return 'menos de un mes';
+  const a = Math.floor(meses / 12); meses %= 12;
+  return [a ? plural(a, 'año', 'años') : '', meses ? plural(meses, 'mes', 'meses') : ''].filter(Boolean).join(' y ');
+}
+
+/* Configuración de la propia cuenta: modelo del escalafón, datos de la cuenta y seguridad */
+function abrirConfigPerfil(m) {
+  const p = estado.perfil, mail = p.email || '';
+  const fila = (t, v) => `<div class="config-fila"><span>${t}</span><strong>${v}</strong></div>`;
+  abrirModal('Configuración', `
+    <div class="config-pestanas" role="tablist">
+      <button type="button" role="tab" class="activa" data-pest="modelo">Modelo</button>
+      <button type="button" role="tab" data-pest="cuenta">Cuenta</button>
+      <button type="button" role="tab" data-pest="seguridad">Seguridad</button>
+    </div>
+    <section class="config-panel" data-panel="modelo">
+      <p class="config-ayuda">Elegí el retrato que se ve en el Escalafón militar, en tu perfil y en el menú.</p>
+      <div class="modelo-opciones" id="modelo-opciones" data-listo="1"></div>
+    </section>
+    <section class="config-panel" data-panel="cuenta" hidden>
+      ${fila('Mail', `${esc(mail)} <span class="etiqueta ok">Verificado</span>`)}
+      ${fila('Usuario', esc(p.nombre || ''))}
+      ${fila('Rango en la web', esc(nombreRango(p.rango)))}
+      ${fila('Miembro vinculado', `${esc(m.grado)} ${esc(m.nombre)}`)}
+      ${p.creado_en ? fila('Cuenta creada', new Date(p.creado_en).toLocaleDateString('es-AR')) : ''}
+      <p class="config-ayuda">Para cambiar el mail o el miembro vinculado, pedíselo a un administrador.</p>
+    </section>
+    <section class="config-panel" data-panel="seguridad" hidden>
+      <div class="config-bloque">
+        <h4>Cambiar contraseña</h4>
+        <p class="config-ayuda">Para confirmar que sos vos, te mandamos un código a <strong>${esc(mail)}</strong>.</p>
+        <button type="button" class="btn primario" id="btn-enviar-codigo">Enviar código al mail</button>
+        <form id="form-pass" hidden>
+          <label class="campo"><span>Código que te llegó al mail</span><input name="codigo" class="mono" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>
+          <label class="campo"><span>Contraseña nueva <small class="tenue">(mínimo 8 caracteres)</small></span><input name="pass" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="campo"><span>Repetí la contraseña nueva</span><input name="pass2" type="password" minlength="8" autocomplete="new-password" required></label>
+          <div class="modal-pie"><button type="button" class="btn izq" id="btn-reenviar">Reenviar código</button><button class="btn primario">Guardar contraseña</button></div>
+        </form>
+      </div>
+      <div class="config-bloque">
+        <h4>Sesiones abiertas</h4>
+        <p class="config-ayuda">Cierra tu sesión en todas las computadoras y celulares donde entraste, incluida esta. Útil si entraste desde una PC que no es tuya.</p>
+        <button type="button" class="btn peligro" id="btn-salir-todos">Cerrar sesión en todos lados</button>
+      </div>
+    </section>`, c => {
+    c.closest('.modal').classList.add('modal-config');
+    pintarOpcionesModelo(m);
+    c.querySelector('.config-pestanas').onclick = ev => {
+      const b = ev.target.closest('[data-pest]'); if (!b) return;
+      $$('[data-pest]', c).forEach(x => x.classList.toggle('activa', x === b));
+      $$('[data-panel]', c).forEach(x => { x.hidden = x.dataset.panel !== b.dataset.pest; });
+    };
+    const f = $('#form-pass', c);
+    async function enviar(b) {
+      b.disabled = true;
+      try { await api.enviarCodigoSeguridad(); f.hidden = false; $('#btn-enviar-codigo', c).hidden = true; f.codigo.focus(); aviso(`Te mandamos un código a ${mail}. Revisá también spam.`); }
+      catch (e) { fallo(e); }
+      finally { b.disabled = false; }
+    }
+    $('#btn-enviar-codigo', c).onclick = ev => enviar(ev.currentTarget);
+    $('#btn-reenviar', c).onclick = ev => enviar(ev.currentTarget);
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      if (f.pass.value !== f.pass2.value) return aviso('Las dos contraseñas no coinciden.', 'error');
+      const b = $('button.primario', f); b.disabled = true;
+      try { await api.cambiarContrasena(f.pass.value, f.codigo.value.trim()); cerrarModal(); aviso('Contraseña cambiada.'); }
+      catch (e) { fallo(e); }
+      finally { b.disabled = false; }
+    };
+    $('#btn-salir-todos', c).onclick = async () => {
+      if (!await confirmar('Cerrar sesión en todos lados', 'Se va a cerrar tu sesión en todos los dispositivos, incluido este. Después tenés que volver a entrar con tu mail y contraseña.', 'Cerrar sesión')) return;
+      try { await api.salirDeTodos(); } catch {}
+      estado.perfil = null; location.hash = ''; mostrarAcceso();
+    };
+  });
+}
 
 async function vistaPerfil(cont) {
   const idParam = estado.params?.get('id');
@@ -2500,52 +2580,61 @@ async function vistaPerfil(cont) {
   const hoy = new Date();
   const sel = { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
 
-  const dato = (titulo, valor) => valor ? `<div><span class="dato-etiqueta">${titulo}</span><div>${valor}</div></div>` : '';
+  const propio = m.id === estado.perfil.miembro_id;
+  const dato = (titulo, valor, extra = '') => valor ? `<div class="perfil-meta-item"><span class="dato-etiqueta">${titulo}</span><strong>${valor}</strong>${extra}</div>` : '';
+  const ingreso = m.fecha_ingreso ? new Date(m.fecha_ingreso + 'T00:00:00') : null;
   cont.innerHTML = `
-    <div class="perfil-cabecera tarjeta">
+    <section class="perfil-hero tarjeta">
       <div class="perfil-avatar con-retrato ${retratoDe(m, idsBU).tipo}" id="perfil-retrato">${imgRetrato(m, idsBU)}</div>
       <div class="perfil-principal">
-        <div class="perfil-nombre">${esc(m.grado)} ${esc(m.nombre)}
-          ${tieneIconico(m) ? `<span class="etiqueta admin">${esc(m.nombre_iconico)}</span>` : ''}
-          ${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : ''}</div>
-        <div class="perfil-datos">
-          ${dato('Categoría', esc(tituloCat(m.categoria)))}
+        <div class="perfil-sobre">${esc(tituloCat(m.categoria))}${ELITES[m.elite] ? ` · ${esc(ELITES[m.elite])}` : ''}</div>
+        <h2 class="perfil-nombre">${esc(m.grado)} ${esc(m.nombre)}
+          ${tieneIconico(m) ? `<span class="etiqueta admin" title="Nombre icónico">${esc(m.nombre_iconico)}</span>` : ''}
+          ${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : ''}
+          ${m.activo === false ? '<span class="etiqueta">De baja</span>' : ''}</h2>
+        <div class="perfil-meta">
           ${dato('Discord', m.discord_id ? `<span class="mono">${esc(m.discord_id)}</span>` : '')}
+          ${dato('Ingreso', ingreso ? ingreso.toLocaleDateString('es-AR') : '', ingreso ? `<small>${esc(antiguedad(ingreso))}</small>` : '')}
           ${dato(antesDe(m).length === 1 ? 'Nombre anterior' : 'Nombres anteriores', esc(antesDe(m).join(', ')))}
-          ${dato('Ingreso', m.fecha_ingreso ? new Date(m.fecha_ingreso + 'T00:00:00').toLocaleDateString('es-AR') : '')}
-          ${dato('Cuenta vinculada', cuenta ? esc(cuenta.nombre) : '')}
-          ${m.id === estado.perfil.miembro_id ? `<div class="perfil-modelo"><span class="dato-etiqueta" title="El retrato que se ve en el Escalafón militar, en tu perfil y en el menú">Modelo del escalafón</span>
-            <div class="modelo-opciones compacto" id="modelo-opciones"></div></div>` : ''}
+          ${dato('Cuenta vinculada', cuenta && !propio ? esc(cuenta.nombre) : '')}
         </div>
       </div>
-      <a class="btn chico" href="#/miembros">← Miembros</a>
-    </div>
-
-    <div class="herramientas" style="margin-top:18px">
-      <h3 style="margin:0;font-size:15px">Resumen del mes</h3>
-      <span class="espacio"></span>
-      <div class="selector-anio">
-        <button data-mov="-1" aria-label="Mes anterior">‹</button>
-        <span id="txt-mes-perfil" style="min-width:140px"></span>
-        <button data-mov="1" aria-label="Mes siguiente">›</button>
+      <div class="perfil-acciones">
+        ${propio ? `<button class="btn" id="btn-config-perfil"><span aria-hidden="true">⚙</span> Configuración</button>` : ''}
+        <a class="btn chico" href="#/miembros">← Miembros</a>
       </div>
-      <button class="btn chico" id="btn-mes-actual">Mes actual</button>
-    </div>
-    <div class="rejilla perfil-totales" id="perfil-totales"></div>
-    <p class="dato-etiqueta" id="perfil-requisito" style="margin:10px 0 0"></p>
+    </section>
 
-    <h3 class="seccion-titulo" id="titulo-actividades">Actividades registradas</h3>
-    <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
-      <th>Fecha</th><th>Actividad</th><th>Rol</th><th data-ancho-min="150" data-sin-cortar>Con</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Registrada el</th><th>Informe</th>
-    </tr></thead><tbody id="perfil-actividades"></tbody></table></div>
+    <section class="tarjeta perfil-bloque">
+      <header class="perfil-bloque-cab">
+        <div><h3>Resumen del mes</h3><p class="tenue" id="perfil-requisito"></p></div>
+        <div class="perfil-mes">
+          <div class="selector-anio">
+            <button data-mov="-1" aria-label="Mes anterior">‹</button>
+            <span id="txt-mes-perfil" style="min-width:140px"></span>
+            <button data-mov="1" aria-label="Mes siguiente">›</button>
+          </div>
+          <button class="btn chico" id="btn-mes-actual">Mes actual</button>
+        </div>
+      </header>
+      <div class="perfil-totales" id="perfil-totales"></div>
+    </section>
 
-    <div id="bloque-anuladas" hidden>
-      <h3 class="seccion-titulo" id="titulo-anuladas">Actividades anuladas</h3>
-      <p class="dato-etiqueta" style="margin:-6px 0 10px">No suman en las tablas. Se muestran solo para control.</p>
+    <section class="tarjeta perfil-bloque">
+      <header class="perfil-bloque-cab"><h3 id="titulo-actividades">Actividades registradas</h3><span class="perfil-cuenta" id="cuenta-actividades"></span></header>
+      <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
+        <th>Fecha</th><th>Actividad</th><th>Rol</th><th data-ancho-min="150" data-sin-cortar>Con</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Registrada el</th><th>Informe</th>
+      </tr></thead><tbody id="perfil-actividades"></tbody></table></div>
+    </section>
+
+    <section class="tarjeta perfil-bloque" id="bloque-anuladas" hidden>
+      <header class="perfil-bloque-cab"><div><h3 id="titulo-anuladas">Actividades anuladas</h3>
+        <p class="tenue">No suman en las tablas. Se muestran solo para control.</p></div></header>
       <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
         <th>Fecha</th><th>Actividad</th><th>Rol</th><th data-ancho-min="150" data-sin-cortar>Con</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Anulada el</th><th>Informe</th>
       </tr></thead><tbody id="perfil-anuladas"></tbody></table></div>
-    </div>`;
+    </section>`;
+  if (propio) $('#btn-config-perfil').onclick = () => abrirConfigPerfil(m);
 
   // Una fila de actividad. En las anuladas, la penúltima columna muestra cuándo se anuló.
   function filaActividad(a) {
@@ -2577,7 +2666,7 @@ async function vistaPerfil(cont) {
   function pintar() {
     const nombreMes = `${MESES[sel.mes - 1]} ${sel.anio}`;
     $('#txt-mes-perfil').textContent = nombreMes;
-    $('#titulo-actividades').textContent = `Actividades registradas en ${nombreMes}`;
+    $('#titulo-actividades').textContent = `Actividades de ${nombreMes}`;
     const delMes = [...hojas.values()].filter(h => h.anio === sel.anio && h.mes === sel.mes);
 
     // Totales
@@ -2587,19 +2676,20 @@ async function vistaPerfil(cont) {
         if (t.calc?.[h.categoria]) total += numero(h.calc[t.calc[h.categoria]]);
         for (const c of t.cols?.[h.categoria] || []) total += numero(h.vals[c]);
       }
-      return `<div class="tarjeta" ${t.ayuda ? `title="${esc(t.ayuda)}"` : ''}>
-        <div class="dato-grande">${formatoNum(total)}</div><div class="dato-etiqueta">${esc(t.titulo)}</div></div>`;
+      return `<div class="perfil-stat ${t.destacado ? 'destacado' : ''} ${total ? '' : 'cero'}" style="--c:${t.color}" ${t.ayuda ? `title="${esc(t.ayuda)}"` : ''}>
+        <span class="perfil-stat-n">${formatoNum(total)}</span><span class="perfil-stat-t">${esc(t.titulo)}</span></div>`;
     }).join('');
 
     // Requisito del mes (Oficiales / Suboficiales)
     const principal = delMes.find(h => h.calc?.requisitos);
-    $('#perfil-requisito').innerHTML = principal ? `Requisito del mes en ${esc(CATEGORIAS[principal.categoria].titulo)}: <strong>${esc(principal.calc.requisitos)}</strong>` : '';
+    $('#perfil-requisito').innerHTML = principal ? `Requisito del mes en ${esc(CATEGORIAS[principal.categoria].titulo)}: <strong>${esc(principal.calc.requisitos)}</strong>` : 'Totales de las tablas del mes.';
 
     // Actividades del mes con su link
     const delMesActs = actividades.filter(a => +a.fecha.slice(0, 4) === sel.anio && +a.fecha.slice(5, 7) === sel.mes);
     const acts = delMesActs.filter(a => !a.anulada), anuladas = delMesActs.filter(a => a.anulada);
     const hayHistorial = delMes.length > 0;
     $('#bloque-anuladas').hidden = !anuladas.length;
+    $('#cuenta-actividades').textContent = acts.length ? plural(acts.length, 'actividad', 'actividades') : '';
     $('#titulo-anuladas').textContent = `Actividades anuladas en ${nombreMes} (${anuladas.length})`;
     $('#perfil-anuladas').innerHTML = anuladas.map(filaActividad).join('');
     $('#perfil-actividades').innerHTML = acts.length ? acts.map(filaActividad).join('') : `<tr><td colspan="7" class="vacio">${hayHistorial
@@ -2959,7 +3049,7 @@ async function vistaInactividad(cont) {
   function pintarListas() {
     ordenar(lista);
     const mias = lista.filter(x => x.autor_perfil === estado.perfil.id);
-    $('#mis-inact', cont).innerHTML = mias.length ? mias.sort((a, b) => enVigor(b) - enVigor(a)).slice(0, 6).map(tarjetaMia).join('')
+    $('#mis-inact', cont).innerHTML = mias.length ? mias.sort((a, b) => enVigor(b) - enVigor(a)).slice(0, 4).map(tarjetaMia).join('')
       : '<div class="vacio-chico">Todavía no informaste ninguna inactividad.</div>';
   }
 
