@@ -162,38 +162,6 @@ const CATEGORIAS = {
       { clave: 'advertencias', nombre: 'Advertencias',  tipo: 'numero' },
     ],
   },
-  soldados: {
-    titulo: 'Soldados',
-    incluye: ['soldados'],
-    periodo: { dias: 7, inicio: '2026-11-08' },
-    fijas: [{ campo: 'fecha_rango', nombre: 'Último ascenso', tipo: 'fecha' }],
-    columnas: [
-      { clave: 'lider',     nombre: 'Líder',          tipo: 'numero' },
-      { clave: 'sublider',  nombre: 'Sub-líder',      tipo: 'numero' },
-      { clave: 'total_lid', nombre: 'Total liderazgos', tipo: 'calculada', numerica: true, calc: v => v('lider') + v('sublider') },
-      { clave: 'misiones',  nombre: 'Misiones',       tipo: 'numero' },
-      { clave: 'ents',      nombre: 'Entrenamientos', tipo: 'numero' },
-      { clave: 'roles_pj',  nombre: 'Roles de PJ',    tipo: 'numero' },
-      { clave: 'total_act', nombre: 'Total actividad', tipo: 'calculada', numerica: true,
-        calc: v => v('misiones') + v('ents') + v('roles_pj') },
-    ],
-  },
-  cabos: {
-    titulo: 'Cabos',
-    incluye: ['cabos'],
-    periodo: { dias: 14, inicio: '2026-11-01' },
-    fijas: [{ campo: 'fecha_rango', nombre: 'Último ascenso', tipo: 'fecha' }],
-    columnas: [
-      { clave: 'lider',     nombre: 'Líder',          tipo: 'numero' },
-      { clave: 'sublider',  nombre: 'Sub-líder',      tipo: 'numero' },
-      { clave: 'total_lid', nombre: 'Total liderazgos', tipo: 'calculada', numerica: true, calc: v => v('lider') + v('sublider') },
-      { clave: 'misiones',  nombre: 'Misiones',       tipo: 'numero' },
-      { clave: 'ents',      nombre: 'Entrenamientos', tipo: 'numero' },
-      { clave: 'roles_pj',  nombre: 'Roles de PJ',    tipo: 'numero' },
-      { clave: 'total_act', nombre: 'Total actividad', tipo: 'calculada', numerica: true,
-        calc: v => v('misiones') + v('ents') + v('roles_pj') },
-    ],
-  },
 };
 
 /* 6) TIPOS DE ACTIVIDAD DEL CALENDARIO (nombre, nombre corto para los recuadros del calendario, color y, si el color es claro, texto oscuro)
@@ -229,9 +197,6 @@ const SECCIONES = [
   { id: 'bu',           titulo: 'Actividad BU',                      icono: '⬢', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'ascensos',     titulo: 'Herramienta de ascensos',           icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 4 },
-  // Planillas de Soldados y Cabos (para ocultarlas de nuevo, agregá "oculta: true")
-  { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 4 },
-  { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'miembros',     titulo: 'Miembros de la legión',             icono: '☰', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 6 },
