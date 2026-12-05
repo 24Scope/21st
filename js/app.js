@@ -3214,7 +3214,7 @@ async function vistaInactividad(cont) {
       <div class="mia-con">${fechaAR(x.desde)} al ${fechaAR(x.hasta)} · ${plural(diasEntre(x.desde, x.hasta), 'día', 'días')}</div>
       <div class="mia-con">${esc(x.motivo)}</div>
       <div class="mia-pie"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Aviso ↗</a>
-        ${vigente ? `<button class="btn chico" data-cancelar-inact="${x.id}">${e.txt === 'En curso' ? 'Terminar hoy' : 'Cancelar'}</button>` : ''}</div></div>`;
+        ${vigente ? `<button class="btn chico" data-cancelar-inact="${x.id}">Cancelar</button>` : ''}</div></div>`;
   }
   function pintarListas() {
     ordenar(lista);
@@ -3227,11 +3227,10 @@ async function vistaInactividad(cont) {
     const c = ev.target.closest('[data-cancelar-inact]'); if (!c) return;
     const x = lista.find(y => y.id == c.dataset.cancelarInact);
     try {
-      const enCurso = estadoInactividad(x).txt === 'En curso';
-      if (!await confirmar(enCurso ? 'Terminar inactividad' : 'Cancelar inactividad',
-        enCurso ? 'Tu inactividad va a terminar hoy.' : `Se cancela la inactividad del ${fechaAR(x.desde)} al ${fechaAR(x.hasta)}.`,
-        enCurso ? 'Terminar hoy' : 'Cancelar inactividad')) return;
-      Object.assign(x, await api.cancelarInactividad(x.id)); aviso(enCurso ? 'Inactividad terminada.' : 'Inactividad cancelada.');
+      if (!await confirmar('Cancelar inactividad',
+        `Se cancela tu aviso del ${fechaAR(x.desde)} al ${fechaAR(x.hasta)}. Deja de aparecer en las tablas (también los días que ya pasaron).`,
+        'Cancelar inactividad')) return;
+      Object.assign(x, await api.cancelarInactividad(x.id)); aviso('Inactividad cancelada.');
       pintarListas();
     } catch (e) { fallo(e); }
   };
@@ -3322,8 +3321,8 @@ async function vistaInactividadesCmd(cont) {
 
 /* ---------- marca de inactividad en las tablas de actividad */
 const INACT_VISTAS = new Map();   // id -> aviso, para abrir el detalle desde cualquier tabla
-// Un aviso cancelado antes de empezar no cuenta; si se terminó antes, cuenta hasta el día en que terminó
-const inactividadCuenta = x => !x.anulada && (!x.cancelada || (!!x.cancelada_en && x.hasta >= x.desde && fechaISO(new Date(x.cancelada_en)) >= x.desde));
+// Un aviso cancelado (por quien lo informó) o anulado (por Comandancia) no cuenta en ninguna tabla
+const inactividadCuenta = x => !x.anulada && !x.cancelada;
 function insigniaInactividad(avisos, nombre) {
   if (!avisos?.length) return '';
   avisos.forEach(x => INACT_VISTAS.set(x.id, x));
