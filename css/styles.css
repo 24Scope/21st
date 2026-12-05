@@ -1309,3 +1309,19 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .fila-campos.tres { grid-template-columns: 1.4fr 1fr 1fr; }
 .try-fila.solo { grid-template-columns: minmax(0, 1fr) 32px; }
 @media (max-width: 640px) { .fila-campos.tres { grid-template-columns: 1fr; } .staff-fila { flex-wrap: wrap; } }
+
+/* Comandancia · Inactividades */
+.inact-cmd-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.inact-cmd-resumen { display: flex; gap: 8px; }
+.inact-cmd-resumen b { font-variant-numeric: tabular-nums; }
+.inact-cmd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.inact-card { display: flex; flex-direction: column; gap: 10px; border-top: 3px solid var(--c); }
+.inact-card-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.inact-card-cab > div { display: flex; flex-direction: column; min-width: 0; }
+.inact-card-nombre { font-weight: 600; font-size: 15px; }
+.inact-card-tipo { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.inact-card .detalle-inact-motivo { margin: 0; }
+.inact-card-pie { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; }
+.inact-anulada { display: grid; grid-template-columns: minmax(140px, 1fr) 1.4fr 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--borde); font-size: 13px; }
+.inact-anulada:first-child { border-top: 0; }
+@media (max-width: 700px) { .inact-anulada { grid-template-columns: 1fr; gap: 2px; } }

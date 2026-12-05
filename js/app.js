@@ -13,6 +13,7 @@ const ICONOS_MENU = {
   reglamento:   '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6M9 11h6"/>',
   actividad:    '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   inactividad:  '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>',
+  inactividades: '<path d="M15.5 14A7 7 0 1 1 8 5.5a5.2 5.2 0 0 0 7.5 8.5z"/><path d="M17 5h4M18 9h3M14 19h7"/>',
   foro:         '<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M12 7V5M9.5 4.5 10.5 6M14.5 4.5 13.5 6M4 13h4M16 13h4M5 19l3-1.5M19 19l-3-1.5M5 8l3 2M19 8l-3 2"/>',
   suboficiales: '<path d="m5 9 7-4 7 4M5 14l7-4 7 4M5 19l7-4 7 4"/>',
   elites:       '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -338,7 +339,7 @@ function navegar() {
   zona.replaceChildren(cont);
   zona.scrollTop = 0;
 
-  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, ascensos: vistaAscensos, revision: vistaRevision, nombres: vistaNombres, escalafon: vistaEscalafon, anuncios: vistaAnuncios };
+  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, inactividades: vistaInactividadesCmd, ascensos: vistaAscensos, revision: vistaRevision, nombres: vistaNombres, escalafon: vistaEscalafon, anuncios: vistaAnuncios };
   const vista = CATEGORIAS[sec.id] ? () => vistaRegistro(sec.id, cont) : vistas[sec.id];
   Promise.resolve(vista(cont)).catch(e => {
     if (!cont.isConnected) return;   // era una página que ya se dejó: su error no importa
@@ -3105,6 +3106,7 @@ const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a +
 const fechaAR = iso => new Date(iso + 'T00:00:00').toLocaleDateString('es-AR');
 function estadoInactividad(x) {
   const hoy = fechaISO(new Date());
+  if (x.anulada) return { txt: 'Anulada', clase: '' };
   if (x.cancelada) return { txt: 'Cancelada', clase: '' };
   if (hoy < x.desde) return { txt: 'Programada', clase: 'programada' };
   if (hoy > x.hasta) return { txt: 'Finalizada', clase: '' };
@@ -3240,10 +3242,88 @@ async function vistaInactividad(cont) {
   pintarListas();
 }
 
+/* ============================================================ INACTIVIDADES (COMANDANCIA)
+   Todos los avisos en curso y programados, con su detalle. Comandancia los puede anular: un aviso anulado
+   no cuenta en ningún lado (ni planillas ni Revisión de actividad). */
+async function vistaInactividadesCmd(cont) {
+  let [lista, miembros] = await Promise.all([api.listarInactividades(), api.listarPersonas()]);
+  const porId = new Map(miembros.map(m => [m.id, m]));
+  const nombre = id => { const m = porId.get(id); return m ? `${m.grado} ${m.nombre}` : `#${id}`; };
+  let filtro = '';
+  cont.innerHTML = `
+    <div class="inact-cmd-cab">
+      <div class="inact-cmd-resumen" id="inact-resumen"></div>
+      <input class="entrada" id="inact-buscar" type="search" placeholder="Buscar por nombre o rango…" autocomplete="off" style="max-width:280px">
+    </div>
+    <div class="inact-cmd-grid" id="inact-activas"></div>
+    <section class="tarjeta perfil-bloque" id="inact-bloque-anuladas" hidden>
+      <header class="perfil-bloque-cab"><div><h3>Anuladas</h3><p class="tenue">No cuentan en ninguna tabla. Se muestran solo para control.</p></div></header>
+      <div id="inact-anuladas"></div>
+    </section>`;
+  const hoy = () => fechaISO(new Date());
+  const coincide = x => !filtro || normNombreAsc(nombre(x.miembro_id)).includes(normNombreAsc(filtro));
+  function tarjeta(x) {
+    const e = estadoInactividad(x), total = x.tipo === 'total', m = porId.get(x.miembro_id);
+    const quedan = e.txt === 'En curso' ? diasEntre(hoy(), x.hasta) : diasEntre(hoy(), x.desde) - 1;
+    return `<article class="tarjeta inact-card" style="--c:${total ? 'var(--peligro)' : '#facc15'}">
+      <header class="inact-card-cab">
+        <div><a class="link-perfil inact-card-nombre" href="#/perfil?id=${x.miembro_id}">${esc(nombre(x.miembro_id))}</a>
+          <small class="tenue">${esc(m ? tituloCat(m.categoria) : '')}${ELITES[m?.elite] ? ` · ${esc(m.elite)}` : ''}</small></div>
+        <span class="etiqueta estado-inact ${e.clase}">${e.txt}</span>
+      </header>
+      <div class="inact-card-tipo"><strong>${esc(TIPOS_INACTIVIDAD[x.tipo]?.nombre || x.tipo)}</strong>
+        <span class="tenue">${e.txt === 'En curso' ? `queda${quedan === 1 ? '' : 'n'} ${plural(quedan, 'día', 'días')}` : `empieza en ${plural(quedan, 'día', 'días')}`}</span></div>
+      <div class="detalle-inact-datos">
+        <div><span class="dato-etiqueta">Desde</span><div>${fechaAR(x.desde)}</div></div>
+        <div><span class="dato-etiqueta">Hasta</span><div>${fechaAR(x.hasta)}</div></div>
+        <div><span class="dato-etiqueta">Duración</span><div>${plural(diasEntre(x.desde, x.hasta), 'día', 'días')}</div></div>
+        <div><span class="dato-etiqueta">Informada el</span><div>${new Date(x.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</div></div>
+      </div>
+      <span class="dato-etiqueta">Motivo</span>
+      <p class="detalle-inact-motivo">${esc(x.motivo)}</p>
+      <footer class="inact-card-pie">
+        <a class="btn chico" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Ver aviso en Discord ↗</a>
+        <button class="btn chico peligro" data-anular-inact="${x.id}">Anular</button>
+      </footer>
+    </article>`;
+  }
+  function pintar() {
+    const activas = lista.filter(x => !x.cancelada && !x.anulada && x.hasta >= hoy())
+      .sort((a, b) => (a.desde > hoy()) - (b.desde > hoy()) || a.hasta.localeCompare(b.hasta));
+    const enCurso = activas.filter(x => x.desde <= hoy()).length;
+    $('#inact-resumen', cont).innerHTML = `<span class="chip"><b>${enCurso}</b> en curso</span><span class="chip"><b>${activas.length - enCurso}</b> programada${activas.length - enCurso === 1 ? '' : 's'}</span>`;
+    const vis = activas.filter(coincide);
+    $('#inact-activas', cont).innerHTML = vis.length ? vis.map(tarjeta).join('')
+      : `<div class="vacio">${activas.length ? 'Nadie coincide con la búsqueda.' : 'No hay inactividades en curso ni programadas.'}</div>`;
+    const anuladas = lista.filter(x => x.anulada).sort((a, b) => (b.anulada_en || '').localeCompare(a.anulada_en || '')).slice(0, 15);
+    $('#inact-bloque-anuladas', cont).hidden = !anuladas.length;
+    $('#inact-anuladas', cont).innerHTML = anuladas.map(x => `<div class="inact-anulada">
+      <a class="link-perfil" href="#/perfil?id=${x.miembro_id}">${esc(nombre(x.miembro_id))}</a>
+      <span>${esc(TIPOS_INACTIVIDAD[x.tipo]?.nombre || x.tipo)} · ${fechaAR(x.desde)} al ${fechaAR(x.hasta)}</span>
+      <span class="tenue">Anulada el ${x.anulada_en ? new Date(x.anulada_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span>
+      <a class="btn-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Aviso ↗</a></div>`).join('');
+  }
+  $('#inact-buscar', cont).oninput = ev => { filtro = ev.target.value.trim(); pintar(); };
+  cont.onclick = async ev => {
+    const b = ev.target.closest('[data-anular-inact]'); if (!b) return;
+    const x = lista.find(y => y.id == b.dataset.anularInact); if (!x) return;
+    if (!await confirmar('Anular inactividad',
+      `Se anula ${(TIPOS_INACTIVIDAD[x.tipo]?.nombre || 'la inactividad').toLowerCase()} de ${nombre(x.miembro_id)} (del ${fechaAR(x.desde)} al ${fechaAR(x.hasta)}). Deja de aparecer en todas las tablas, como si no se hubiera declarado.`,
+      'Anular')) return;
+    b.disabled = true;
+    try { Object.assign(x, await api.anularInactividad(x.id)); aviso('Inactividad anulada.'); pintar(); }
+    catch (e) { fallo(e); b.disabled = false; }
+  };
+  alSalir(cont, api.suscribir('inactividades', async () => {
+    try { lista = await api.listarInactividades(); if (cont.isConnected) pintar(); } catch {}
+  }));
+  pintar();
+}
+
 /* ---------- marca de inactividad en las tablas de actividad */
 const INACT_VISTAS = new Map();   // id -> aviso, para abrir el detalle desde cualquier tabla
 // Un aviso cancelado antes de empezar no cuenta; si se terminó antes, cuenta hasta el día en que terminó
-const inactividadCuenta = x => !x.cancelada || (!!x.cancelada_en && x.hasta >= x.desde && fechaISO(new Date(x.cancelada_en)) >= x.desde);
+const inactividadCuenta = x => !x.anulada && (!x.cancelada || (!!x.cancelada_en && x.hasta >= x.desde && fechaISO(new Date(x.cancelada_en)) >= x.desde));
 function insigniaInactividad(avisos, nombre) {
   if (!avisos?.length) return '';
   avisos.forEach(x => INACT_VISTAS.set(x.id, x));

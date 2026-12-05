@@ -202,6 +202,7 @@ function crearApiSupabase() {
     },
     async crearInactividad(x) { return ok(await sb.from('inactividades').insert(x).select().single()); },
     async cancelarInactividad(id) { return ok(await sb.from('inactividades').update({ cancelada: true }).eq('id', id).select().single()); },
+    async anularInactividad(id) { return ok(await sb.rpc('anular_inactividad', { p_id: id })); },
     async borrarInactividad(id) { ok(await sb.from('inactividades').delete().eq('id', id)); },
     // ---- Herramienta de ascensos
     async listarRevisionesAscenso() { return ok(await sb.from('ascensos_revisiones').select('*').order('creado_en', { ascending: false })); },
@@ -493,6 +494,11 @@ function crearApiDemo() {
       const db = leer(); db.inactividades = db.inactividades || [];
       const n = { ...x, id: id(db), autor_perfil: usuarioActual(db).id, creado_en: new Date().toISOString(), cancelada: false, cancelada_en: null };
       db.inactividades.push(n); escribir(db); return n;
+    },
+    async anularInactividad(iid) {
+      const db = leer(), x = (db.inactividades || []).find(y => y.id == iid);
+      Object.assign(x, { anulada: true, anulada_en: new Date().toISOString(), cancelada: true, cancelada_en: x.cancelada_en || new Date().toISOString() });
+      escribir(db); return { ...x };
     },
     async cancelarInactividad(iid) {
       const db = leer(); const x = db.inactividades.find(y => y.id === iid), hoy = new Date().toISOString().slice(0, 10);

@@ -198,6 +198,7 @@ const SECCIONES = [
   { id: 'ascensos',     titulo: 'Herramienta de ascensos',           icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'miembros',     titulo: 'Miembros de la legión',             icono: '☰', grupo: 'Comandancia',  rangoMinimo: 6 },
+  { id: 'inactividades', titulo: 'Inactividades',                    icono: '☾', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'usuarios',     titulo: 'Usuarios y rangos',                 icono: '⚙', grupo: 'Comandancia',  rangoMinimo: 8 },
