@@ -51,8 +51,8 @@ const fechaISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDa
 const esAdmin = () => (estado.perfil?.rango ?? 0) >= RANGO_ADMIN;
 const miRango = () => estado.perfil?.rango ?? 0;
 const soyElite = () => !!ELITES[estado.miembro?.elite];
-// Planillas: Actividad BU la edita oficial en adelante; el resto, comandante en adelante (igual que en la base)
-const puedeEditarSeccion = id => esAdmin() || miRango() >= 6 || (id === 'bu' && miRango() >= 4);
+// Planillas de actividad: solo el Administrador Web las edita a mano (se llenan con lo que se registra). El resto de las secciones, comandante en adelante
+const puedeEditarSeccion = id => esAdmin() || (!CATEGORIAS[id] && miRango() >= 6);
 const puedeEditar = () => puedeEditarSeccion(estado.seccion);
 // Qué actividades puede registrar cada rango (la base controla lo mismo en registrar_actividad)
 function puedeTipoActividad(tipo, enBU) {
