@@ -356,7 +356,7 @@ async function vistaInicio(cont) {
   const hoy = new Date(), hoyISO = fechaISO(hoy);
   const miId = estado.perfil.miembro_id;
   const mesISO = hoyISO.slice(0, 7), finMes = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
-  const [personas, eventos, anuncios, tipos, ultimas, tryBU, mias, delMes, idsBU] = await Promise.all([
+  const [personas, eventos, anuncios, tipos, ultimas, tryBU, mias, delMes, idsBU, ajustesMes] = await Promise.all([
     api.listarPersonas(),
     api.listarEventos(hoyISO, fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 30))),
     api.listarAnuncios(3),
@@ -366,6 +366,7 @@ async function vistaInicio(cont) {
     miId ? api.listarActividadesMiembro(miId).catch(() => []) : Promise.resolve([]),
     api.listarActividadesEntre(`${mesISO}-01`, finMes).catch(() => []),
     idsBUActual(),
+    api.ajustesPlanilla(hoy.getFullYear(), hoy.getMonth() + 1).catch(() => []),
   ]);
   const porId = new Map(personas.map(m => [m.id, m]));
   const quien = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : 'Desconocido'; };
@@ -445,7 +446,12 @@ async function vistaInicio(cont) {
       c.n++; c.tipos[a.tipo] = (c.tipos[a.tipo] || 0) + 1; cuentas.set(id, c);
     }
   }
-  const top = [...cuentas.values()].filter(c => porId.has(c.id))
+  // Lo cambiado a mano en las planillas también cuenta
+  for (const x of ajustesMes) {
+    const c = cuentas.get(x.miembro_id) || { id: x.miembro_id, n: 0, tipos: {} };
+    c.n += x.ajuste; cuentas.set(x.miembro_id, c);
+  }
+  const top = [...cuentas.values()].filter(c => porId.has(c.id) && c.n > 0)
     .sort((a, b) => b.n - a.n || porId.get(a.id).nombre.localeCompare(porId.get(b.id).nombre)).slice(0, 3);
   const maxTop = top[0]?.n || 1;
   const htmlTop = top.length ? `<ol class="top-lista">${top.map((c, i) => { const p = porId.get(c.id); return `
@@ -3425,7 +3431,7 @@ async function vistaRevision(cont) {
   let seleccion = +(estado.params?.get('id') || 0) || null;
   let actSel = null;   // actividad abierta en el panel de la derecha
   let filtro = '';
-  let miembros = [], tipos = [], actividades = [], inactividades = [], revisados = new Set();
+  let miembros = [], tipos = [], actividades = [], inactividades = [], revisados = new Set(), ajustes = [];
   const puedeRevisar = estado.perfil.rango >= 6 || esAdmin();
 
   cont.innerHTML = `
@@ -3450,6 +3456,9 @@ async function vistaRevision(cont) {
   const vigentes = () => actividades.filter(a => !a.anulada);
   const actsDe = id => vigentes().filter(a => (a.participantes || []).includes(id));
   const computan = acts => acts.filter(a => TIPOS_QUE_COMPUTAN.includes(a.tipo));
+  // Cambios hechos a mano en las planillas (por tipo) y total que cuenta: actividades + esos cambios
+  const ajustesDe = id => Object.fromEntries(ajustes.filter(x => x.miembro_id === id).map(x => [x.tipo, x.ajuste]));
+  const totalDe = id => Math.max(0, computan(actsDe(id)).length + Object.values(ajustesDe(id)).reduce((s, v) => s + v, 0));
   const rechazadasDe = id => actividades.filter(a => a.rechazada && (a.participantes || []).includes(id));
   const inactDe = id => inactividades.filter(x => x.miembro_id === id && !x.cancelada);
   const tipoNombre = id => tipos.find(t => t.id === id)?.nombre || id;
@@ -3473,7 +3482,7 @@ async function vistaRevision(cont) {
     $('#rev-miembros').innerHTML = grupos.length ? grupos.map(g => `
       <div class="rev-grupo">${esc(g.titulo)} <span>${g.lista.filter(m => revisados.has(m.id)).length}/${g.lista.length} revisados</span></div>
       ${g.lista.map(m => {
-        const n = computan(actsDe(m.id)).length, inac = inactDe(m.id).length, rev = revisados.has(m.id);
+        const n = totalDe(m.id), inac = inactDe(m.id).length, rev = revisados.has(m.id);
         return `<div class="rev-item ${m.id === seleccion ? 'activo' : ''} ${n ? '' : 'cero'} ${rev ? 'revisado' : ''}" data-id="${m.id}" role="button">
           ${puedeRevisar ? `<button class="rev-check" data-revisar="${m.id}" title="${rev ? 'Desmarcar como revisado' : 'Marcar como revisado'}" aria-pressed="${rev}">${rev ? '✓' : ''}</button>`
             : `<span class="rev-check solo" title="${rev ? 'Revisado' : 'Sin revisar'}">${rev ? '✓' : ''}</span>`}
@@ -3504,10 +3513,12 @@ async function vistaRevision(cont) {
     if (!m) { det.innerHTML = '<div class="vacio-chico">Elegí a alguien de la lista.</div>'; return; }
     const acts = actsDe(m.id).sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')));
     const rech = rechazadasDe(m.id);
-    const porTipo = {};
+    const porTipo = {}, aMano = ajustesDe(m.id);
     for (const a of acts) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
+    for (const [t, v] of Object.entries(aMano)) porTipo[t] = (porTipo[t] || 0) + v;
     const ordenTipos = Object.keys(porTipo).sort((a, b) => (tipos.find(t => t.id === a)?.orden ?? 99) - (tipos.find(t => t.id === b)?.orden ?? 99));
-    const inacs = inactDe(m.id), rev = revisados.has(m.id), nReal = computan(acts).length;
+    const inacs = inactDe(m.id), rev = revisados.has(m.id), nReal = totalDe(m.id);
+    const txtMano = t => aMano[t] ? ` <small class="tenue" title="Diferencia por cambios hechos a mano en la planilla">(${aMano[t] > 0 ? '+' : ''}${aMano[t]} a mano)</small>` : '';
     det.innerHTML = `
       <div class="rev-cab">
         <div class="perfil-avatar rev-avatar">${esc((m.nombre || '?').charAt(0).toUpperCase())}</div>
@@ -3521,7 +3532,7 @@ async function vistaRevision(cont) {
       <div class="rev-total">
         <div class="rev-total-izq"><span class="rev-total-n">${nReal}</span>
           <span class="dato-etiqueta">actividad${nReal === 1 ? '' : 'es'}<br>en ${esc(txtPeriodo())}</span></div>
-        <div class="rev-total-tipos">${ordenTipos.length ? ordenTipos.map(t => TIPOS_QUE_COMPUTAN.includes(t) ? `<span>${esc(tipoNombre(t))} <b>${porTipo[t]}</b></span>`
+        <div class="rev-total-tipos">${ordenTipos.length ? ordenTipos.map(t => TIPOS_QUE_COMPUTAN.includes(t) ? `<span>${esc(tipoNombre(t))} <b>${porTipo[t]}</b>${txtMano(t)}</span>`
           : `<span class="tenue" title="No suma en la actividad total">${esc(tipoNombre(t))} <b>${porTipo[t]}</b> · no cuenta</span>`).join('') : '<span class="tenue">Sin actividades</span>'}</div>
       </div>
       ${puedeRevisar ? `<button class="btn ${rev ? '' : 'primario'} rev-marcar" data-revisar="${m.id}">${rev ? '✓ Revisado · desmarcar' : 'Marcar como revisado'}</button>`
@@ -3588,11 +3599,11 @@ async function vistaRevision(cont) {
     pintarPeriodo();
     const desde = fechaISO(new Date(periodo.anio, periodo.mes - 1, 1)), hasta = fechaISO(new Date(periodo.anio, periodo.mes, 0));
     $('#rev-detalle').innerHTML = '<div class="vacio-chico">Cargando…</div>';
-    const [acts, inacs, revs] = await Promise.all([api.listarActividadesEntre(desde, hasta, true), api.listarInactividadesEntre(desde, hasta),
-      api.listarRevisados(periodo.anio, periodo.mes).catch(() => [])]);
-    actividades = acts; inactividades = inacs; revisados = new Set(revs.map(r => r.miembro_id));
+    const [acts, inacs, revs, ajs] = await Promise.all([api.listarActividadesEntre(desde, hasta, true), api.listarInactividadesEntre(desde, hasta),
+      api.listarRevisados(periodo.anio, periodo.mes).catch(() => []), api.ajustesPlanilla(periodo.anio, periodo.mes).catch(() => [])]);
+    actividades = acts; inactividades = inacs; revisados = new Set(revs.map(r => r.miembro_id)); ajustes = ajs;
     const ids = miembros.filter(m => CATS_REVISION.some(g => entraEnGrupoRev(g, m))).map(m => m.id);
-    const total = vigentes().length, conAlguno = ids.filter(id => actsDe(id).length).length, rev = ids.filter(id => revisados.has(id)).length;
+    const total = vigentes().length, conAlguno = ids.filter(id => totalDe(id) > 0).length, rev = ids.filter(id => revisados.has(id)).length;
     $('#rev-resumen').textContent = `${total} actividad${total === 1 ? '' : 'es'} cargadas en ${txtPeriodo()} · ${conAlguno} de ${ids.length} con al menos una · ${rev} revisado${rev === 1 ? '' : 's'}`;
     if (actSel && !actividades.some(a => a.id === actSel)) actSel = null;
     pintarLista(); pintarDetalle(); pintarPanel();

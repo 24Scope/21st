@@ -176,6 +176,8 @@ function crearApiSupabase() {
       q = incluirRechazadas ? q.or('anulada.eq.false,rechazada.eq.true') : q.eq('anulada', false);
       return ok(await q.order('fecha', { ascending: false }).limit(10000));
     },
+    // Lo que se cambió a mano en las planillas, por miembro y tipo de actividad (diferencia con lo que sumaron las actividades)
+    async ajustesPlanilla(anio, mes) { return ok(await sb.rpc('ajustes_planilla', { p_anio: anio, p_mes: mes })); },
     // ---- Revisión de actividad (Comandancia)
     async rechazarActividad(id, motivo) { return ok(await sb.rpc('rechazar_actividad', { p_id: id, p_motivo: motivo || '' })); },
     async restaurarActividad(id) { return ok(await sb.rpc('restaurar_actividad', { p_id: id })); },
@@ -465,6 +467,7 @@ function crearApiDemo() {
       Object.assign(m, { grado, categoria: categoriaDeRango(grado) || m.categoria, fecha_rango: new Date().toISOString().slice(0, 10) });
       escribir(db); return { ...m };
     },
+    async ajustesPlanilla() { return []; },
     async listarActividadesEntre(d, h, incluirRechazadas = false) {
       return (leer().actividades || []).filter(a => a.fecha >= d && a.fecha <= h && (!a.anulada || (incluirRechazadas && a.rechazada)));
     },
