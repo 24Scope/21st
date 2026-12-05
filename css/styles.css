@@ -1302,3 +1302,10 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .sin-acceso { max-width: 560px; margin: 40px auto; text-align: center; padding: 28px; }
 .sin-acceso h2 { margin: 0 0 10px; font-family: var(--fuente-titulo); font-weight: 400; }
 .sin-acceso p { color: var(--texto-2); line-height: 1.55; margin: 0 0 12px; }
+
+/* Registrar actividad: staff (con HCEU) y datos del informe */
+.staff-fila { display: flex; gap: 12px; align-items: center; }
+.staff-fila .entrada { flex: 1; min-width: 0; }
+.fila-campos.tres { grid-template-columns: 1.4fr 1fr 1fr; }
+.try-fila.solo { grid-template-columns: minmax(0, 1fr) 32px; }
+@media (max-width: 640px) { .fila-campos.tres { grid-template-columns: 1fr; } .staff-fila { flex-wrap: wrap; } }
