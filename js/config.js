@@ -229,9 +229,9 @@ const SECCIONES = [
   { id: 'bu',           titulo: 'Actividad BU',                      icono: '⬢', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'ascensos',     titulo: 'Herramienta de ascensos',           icono: '⇧', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'nombres',      titulo: 'Cambios de nombre',                 icono: '✎', grupo: 'Oficialidad',  rangoMinimo: 4 },
-  // Ocultas por ahora (oculta: true). Para volver a mostrarlas, sacá "oculta: true".
-  { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 4, oculta: true },
-  { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 4, oculta: true },
+  // Planillas de Soldados y Cabos (para ocultarlas de nuevo, agregá "oculta: true")
+  { id: 'soldados',     titulo: 'Actividad Soldados (7 días)',       icono: '•', grupo: 'Oficialidad',  rangoMinimo: 4 },
+  { id: 'cabos',        titulo: 'Actividad Cabos (14 días)',         icono: '●', grupo: 'Oficialidad',  rangoMinimo: 4 },
   { id: 'miembros',     titulo: 'Miembros de la legión',             icono: '☰', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 6 },
