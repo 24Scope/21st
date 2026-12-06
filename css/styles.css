@@ -1448,3 +1448,75 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .inact-anulada:first-child { border-top: 0; }
 @media (max-width: 700px) { .inact-anulada { grid-template-columns: 1fr; gap: 2px; } }
 .modal-anuncio .anuncio-cuerpo { font-size: 15px; }
+
+/* ===== Usuarios y rangos (v116) ===== */
+.chip-discord strong, .chip-discord small { white-space: nowrap; }
+.usr-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.usr-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--borde); border-radius: var(--radio);
+  background: linear-gradient(180deg, #282a40, var(--superficie)); text-decoration: none; color: var(--texto-2); transition: border-color .15s, transform .15s; }
+.usr-tile:hover { border-color: var(--acento); transform: translateY(-1px); }
+.usr-tile-n { font-size: 26px; font-weight: 700; color: #fff; line-height: 1.1; }
+.usr-tile-t { font-size: 12.5px; }
+.usr-tile.alerta { border-color: var(--acento); box-shadow: 0 0 16px rgba(179, 86, 110, .22); }
+.usr-tile.alerta .usr-tile-n { color: var(--acento-texto); }
+.usr-tile.amarillo .usr-tile-n { color: #facc15; }
+.usr-intro { margin: 0 0 14px; }
+.usr-barra { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.usr-barra .entrada { max-width: 340px; height: 36px; }
+.usr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto-2); cursor: pointer; }
+.usr-cuenta { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.usr-cuenta-txt { display: flex; flex-direction: column; line-height: 1.25; }
+.usr-cuenta-txt small { font-size: 12px; color: var(--texto-3); }
+.usr-ok { color: var(--exito); font-weight: 700; }
+.usr-sin-discord { color: #facc15 !important; font-size: 12px; font-weight: 600; }
+.avatar.con-foto-discord { padding: 0; overflow: hidden; }
+.avatar.con-foto-discord img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.grande { width: 48px; height: 48px; font-size: 19px; flex: none; }
+.usr-ayuda { margin-top: 14px; font-size: 13px; color: var(--texto-2); }
+.usr-ayuda summary { cursor: pointer; color: var(--texto-2); }
+.usr-ayuda summary:hover { color: var(--texto); }
+.usr-ayuda ul { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; color: var(--texto-3); }
+.usr-vacio { text-align: center; padding: 40px 20px; border: 1px dashed var(--borde); border-radius: var(--radio); color: var(--texto-3); }
+.usr-vacio > span { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--superficie-2); font-size: 20px; color: var(--texto-2); margin-bottom: 10px; }
+.usr-vacio strong { display: block; color: var(--texto); font-size: 15px; margin-bottom: 4px; }
+.usr-vacio p { margin: 0 auto; max-width: 460px; font-size: 13px; }
+
+.pend-card { border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: var(--radio); background: var(--superficie); margin-bottom: 14px; overflow: hidden; }
+.pend-id { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: var(--superficie-2); border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+.pend-id-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.pend-id-txt strong { font-size: 15px; color: var(--texto); }
+.pend-id-txt small { font-size: 12.5px; color: var(--texto-3); overflow-wrap: anywhere; }
+.pend-id-txt .chip-discord-ok, .pend-id-txt .usr-sin-discord { margin-top: 3px; }
+.pend-fecha { margin-left: auto; font-size: 12.5px; color: var(--texto-3); white-space: nowrap; }
+.pend-cuerpo { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(320px, 1.4fr); }
+.pend-cuerpo > section { padding: 16px 18px; min-width: 0; }
+.pend-cuerpo > section + section { border-left: 1px solid var(--borde); }
+.pend-cuerpo h4 { margin: 0 0 12px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-3); font-weight: 600; }
+.pend-decl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.pend-decl dt { font-size: 11.5px; color: var(--texto-3); margin-bottom: 2px; }
+.pend-decl dd { margin: 0; font-size: 14px; color: var(--texto); font-weight: 500; overflow-wrap: anywhere; }
+.pend-decl dd a { color: var(--acento-texto); text-decoration: none; font-size: 13px; }
+.pend-decl dd a:hover { text-decoration: underline; }
+.pend-nota { margin: 0 0 10px; font-size: 13px; color: var(--texto-2); padding: 8px 10px; border-radius: 8px; background: var(--superficie-2); }
+.pend-nota.ok { color: var(--exito); background: color-mix(in srgb, var(--exito) 10%, transparent); }
+.pend-nota.nuevo { color: var(--acento-texto); background: var(--acento-suave); }
+.pend-nota.aviso { color: #facc15; background: rgba(250, 204, 21, .08); }
+.pend-nota b { color: inherit; }
+.pend-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.pend-campos .campo { margin: 0; }
+.pend-campos .ancho-total { grid-column: 1 / -1; }
+.pend-campos .entrada { height: 36px; width: 100%; }
+.pend-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.pend-pie .pend-permiso { flex: 1; min-width: 200px; }
+.pend-pie .pend-acciones { display: flex; gap: 8px; }
+
+.usr-fila { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); margin-bottom: 10px; overflow: hidden; }
+.usr-fila .pend-id { border-bottom: 0; background: transparent; }
+.usr-fila-detalle { padding: 0 18px 14px 78px; font-size: 13px; }
+.usr-fila-botones { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--borde); background: var(--superficie-2); }
+@media (max-width: 900px) {
+  .pend-cuerpo { grid-template-columns: 1fr; }
+  .pend-cuerpo > section + section { border-left: 0; border-top: 1px solid var(--borde); }
+  .usr-fila-detalle { padding-left: 18px; }
+}
+@media (max-width: 520px) { .pend-decl, .pend-campos { grid-template-columns: 1fr; } .pend-fecha { margin-left: 0; } }
