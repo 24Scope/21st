@@ -979,13 +979,22 @@ body.ordenando .barra-superior::after { width: 100%; }
 .link-suave { color: var(--texto-2); font-size: 13px; text-decoration: none; }
 .link-suave:hover { color: var(--acento-texto); }
 /* anuncios */
-.anuncio-principal { display: grid; gap: 8px; text-decoration: none; color: var(--texto); }
-.anuncio-principal .anuncio-banner { min-height: 150px; transition: box-shadow .15s; }
+.anuncio-principal { display: block; text-decoration: none; color: var(--texto); }
+.anuncio-principal .anuncio-banner { transition: box-shadow .15s; }
 .anuncio-principal:hover .anuncio-banner { box-shadow: 0 0 0 2px var(--acento); }
-.anuncio-principal p { margin: 2px 2px 0; color: var(--texto-2); font-size: 13.5px; line-height: 1.55; white-space: pre-line;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.anuncio-principal p:empty { display: none; }
-.anuncio-principal > .dato-etiqueta { margin: 0 2px; justify-self: start; }
+/* Inicio: compacto, con el texto encima de la foto y un degradé negro para que se lea */
+.anuncio-banner.inicio { min-height: 0; padding: 14px 18px 12px; gap: 4px; justify-content: flex-start; }
+.anuncio-banner.inicio::after { background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.15) 100%), linear-gradient(180deg, transparent 40%, rgba(0,0,0,.45)); }
+.anuncio-banner.inicio .anuncio-banner-marca { font-size: 84px; top: -10px; }
+.anuncio-banner.inicio .anuncio-banner-etiqueta { font-size: 10px; padding: 2px 7px; }
+.anuncio-banner.inicio .anuncio-banner-titulo { font-size: 16px; }
+.anuncio-banner.inicio .anuncio-banner-bajada { font-size: 12.5px; }
+.anuncio-banner-texto { margin: 2px 0 0; max-width: 680px; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.82); white-space: pre-line;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.anuncio-banner-texto:empty { display: none; }
+.anuncio-banner-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11.5px; color: rgba(255,255,255,.65); }
+.anuncio-banner .anc-firma-txt strong { color: #fff; } .anuncio-banner .anc-firma-txt small { color: rgba(255,255,255,.65); }
+.anuncio-banner .anc-firma-foto { border-color: rgba(255,255,255,.35); background: rgba(0,0,0,.35); }
 .anuncio-otro { display: flex; align-items: center; gap: 10px; padding: 9px 4px 0; margin-top: 9px; border-top: 1px solid var(--borde);
   color: var(--texto); text-decoration: none; font-size: 13.5px; }
 .anuncio-otro-tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1081,7 +1090,7 @@ body.ordenando .barra-superior::after { width: 100%; }
 /* Configuración de la cuenta */
 .modal.modal-config { max-width: 560px; }
 /* anuncios: banner (foto o fondo de color), vista ampliada y creador de Comandancia */
-.modal.modal-anuncio { max-width: 760px; }
+.modal.modal-anuncio { max-width: min(1040px, 94vw); width: 100%; }
 .modal-anuncio #modal-cuerpo { max-height: calc(100vh - 140px); overflow-y: auto; }
 .anuncio-banner { position: relative; overflow: hidden; border-radius: 12px; padding: 20px 22px; min-height: 128px;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; color: #fff; isolation: isolate; }
@@ -1098,8 +1107,8 @@ body.ordenando .barra-superior::after { width: 100%; }
 .anuncio-banner.con-foto::before { background: linear-gradient(90deg, rgba(6,8,14,.82) 0%, rgba(6,8,14,.5) 45%, rgba(6,8,14,.08) 100%); }
 .anuncio-banner.con-foto::after { background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, transparent 35%, rgba(0,0,0,.55) 100%); }
 .anuncio-banner.con-foto .anuncio-banner-marca { display: none; }
-.anuncio-banner.grande { min-height: 220px; padding: 26px 28px; }
-.anuncio-banner.grande .anuncio-banner-titulo { font-size: 28px; }
+.anuncio-banner.grande { min-height: 300px; padding: 30px 32px; }
+.anuncio-banner.grande .anuncio-banner-titulo { font-size: 32px; }
 .anuncio-banner.grande .anuncio-banner-marca { font-size: 190px; top: -30px; }
 .anuncio-ampliado-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 2px 12px; padding-bottom: 12px;
   border-bottom: 1px solid var(--borde); color: var(--texto-3); font-size: 12.5px; }
@@ -1416,3 +1425,4 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .inact-anulada { display: grid; grid-template-columns: minmax(140px, 1fr) 1.4fr 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--borde); font-size: 13px; }
 .inact-anulada:first-child { border-top: 0; }
 @media (max-width: 700px) { .inact-anulada { grid-template-columns: 1fr; gap: 2px; } }
+.modal-anuncio .anuncio-cuerpo { font-size: 15px; }

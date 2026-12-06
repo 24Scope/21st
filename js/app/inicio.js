@@ -5,7 +5,7 @@ async function vistaInicio(cont) {
   const hoy = new Date(), hoyISO = fechaISO(hoy);
   const miId = estado.perfil.miembro_id;
   const mesISO = hoyISO.slice(0, 7), finMes = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
-  const [personas, eventos, anuncios, tipos, ultimas, tryBU, mias, delMes, idsBU, ajustesMes] = await Promise.all([
+  const [personas, eventos, anuncios, tipos, ultimas, tryBU, mias, delMes, idsBU, ajustesMes, dfAnuncios] = await Promise.all([
     api.listarPersonas(),
     api.listarEventos(hoyISO, fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 30))),
     api.listarAnuncios(3),
@@ -15,7 +15,8 @@ async function vistaInicio(cont) {
     miId ? api.listarActividadesMiembro(miId).catch(() => []) : Promise.resolve([]),
     api.listarActividadesEntre(`${mesISO}-01`, finMes).catch(() => []),
     idsBUActual(),
-    api.ajustesPlanilla(hoy.getFullYear(), hoy.getMonth() + 1).catch(() => []),
+    api.ajustesPlanilla(hoy.getFullYear(), hoy.getMonth() + 1).catch(() => []),,
+    datosFirmas().catch(() => null)
   ]);
   const porId = new Map(personas.map(m => [m.id, m]));
   const quien = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : 'Desconocido'; };
@@ -58,9 +59,8 @@ async function vistaInicio(cont) {
   const metaAnuncio = a => `${esc(a.autor_nombre || '')}${a.autor_nombre ? ' · ' : ''}${new Date(a.creado_en).toLocaleDateString('es-AR')}`;
   const htmlAnuncios = principal ? `
     <a class="anuncio-principal" href="#/anuncios" data-anuncio="${principal.id}">
-      ${bannerAnuncio(principal)}
-      <p>${esc(textoPlanoAnuncio(principal.cuerpo))}</p>
-      <span class="dato-etiqueta">${metaAnuncio(principal)}</span>
+      ${bannerAnuncio(principal, 'inicio', `<p class="anuncio-banner-texto">${esc(textoPlanoAnuncio(principal.cuerpo))}</p>
+        <span class="anuncio-banner-meta">${firmaAnuncio(principal, dfAnuncios, true)}<span>${fechaAnuncio(principal)}</span></span>`)}
     </a>
     ${otros.map(a => `<a class="anuncio-otro" href="#/anuncios" data-anuncio="${a.id}"><span class="anc-muestra" style="background:${fondoAnuncio(a)}"></span><span class="anuncio-otro-tit">${esc(a.titulo)}</span><span class="dato-etiqueta">${metaAnuncio(a)}</span></a>`).join('')}`
     : '<div class="vacio-chico">No hay anuncios.</div>';
@@ -216,13 +216,14 @@ function textoPlanoAnuncio(c) {
   return b.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const fechaAnuncio = a => new Date(a.creado_en || Date.now()).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
-// Banner: foto o fondo + etiqueta + título + subtítulo (grande = el de la vista ampliada)
-const bannerAnuncio = (a, grande = false) => `
-  <div class="anuncio-banner${grande ? ' grande' : ''}${fotoAnuncio(a) ? ' con-foto' : ''}" style="background:${fondoAnuncio(a)}">
+// Banner: foto o fondo + etiqueta + título + subtítulo (true = grande, el de la vista ampliada; 'inicio' = compacto con el texto encima)
+const bannerAnuncio = (a, tam = false, extra = '') => `
+  <div class="anuncio-banner${tam === true ? ' grande' : tam ? ' ' + tam : ''}${fotoAnuncio(a) ? ' con-foto' : ''}" style="background:${fondoAnuncio(a)}">
     <span class="anuncio-banner-marca" aria-hidden="true">21</span>
     ${a.etiqueta ? `<span class="anuncio-banner-etiqueta">${esc(a.etiqueta)}</span>` : ''}
     <strong class="anuncio-banner-titulo">${esc(a.titulo || 'Título del anuncio')}</strong>
     ${a.bajada ? `<span class="anuncio-banner-bajada">${esc(a.bajada)}</span>` : ''}
+    ${extra}
   </div>`;
 /* Firma: Comandancia 21st (con el escudo) o la persona que lo publicó (con su retrato, nombre y rango) */
 let promesaFirmas = null;
