@@ -403,6 +403,13 @@ a.sub:hover { color: var(--acento); text-decoration: underline; }
   color: var(--texto); cursor: pointer; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px; transition: border-color .15s, background .15s; }
 .tipos-act button i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 .tipos-act button:hover { border-color: var(--borde-fuerte); }
+.deb-resp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.deb-chips { display: contents; }
+.deb-resp .entrada { flex: 1; min-width: 200px; }
+.deb-cab-part { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.deb-cab-part .btn { margin-left: auto; }
+.deb-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+#deb-salida { width: 100%; margin-top: 12px; font-size: 12.5px; }
 .tipos-act button.activo { border-color: var(--acento); background: var(--acento-suave); box-shadow: 0 0 0 1px var(--acento); }
 .mia { padding: 11px 13px; border: 1px solid var(--borde); border-left: 3px solid var(--c); border-radius: 10px; background: var(--superficie-2); display: grid; gap: 5px; }
 .mia + .mia { margin-top: 8px; }

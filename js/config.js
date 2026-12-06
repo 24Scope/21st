@@ -189,6 +189,7 @@ const SECCIONES = [
   { id: 'escalafon',    titulo: 'Escalafón militar',                 icono: '≡', grupo: 'Principal',    rangoMinimo: 2 },
   { id: 'calendario',   titulo: 'Calendario',                        icono: '▤', grupo: 'Principal',    rangoMinimo: 2 },
   { id: 'reglamento',   titulo: 'Reglamento del calendario',         icono: '§', grupo: 'Principal',    rangoMinimo: 2 },
+  { id: 'debrief',      titulo: 'Herramienta de debrief',            icono: '✎', grupo: 'Principal',    rangoMinimo: 2 },
   { id: 'actividad',    titulo: 'Registrar actividad',               icono: '✚', grupo: 'Principal',    rangoMinimo: 2 },
   { id: 'inactividad',  titulo: 'Informar inactividad',              icono: '☾', grupo: 'Principal',    rangoMinimo: 2 },
   { id: 'foro',         titulo: 'Reporte de bugs',                   icono: '✎', grupo: 'Principal',    rangoMinimo: 2 },
