@@ -175,7 +175,7 @@ const FONDOS_ANUNCIO = {
 const ANUNCIOS_VISTOS = new Map();   // id -> anuncio, para abrirlo de cerca desde el Inicio o la lista
 // Solo direcciones de imagen sin caracteres raros (van dentro de un style)
 const fotoAnuncio = a => typeof a.foto === 'string' && /^(https:\/\/|blob:|data:image\/)[^'"()\s<>\\]+$/.test(a.foto) ? a.foto : '';
-const fondoAnuncio = a => { const u = fotoAnuncio(a); return u ? `url('${u}') center / cover no-repeat` : (FONDOS_ANUNCIO[a.fondo] || FONDOS_ANUNCIO.carmesi).fondo; };
+const fondoAnuncio = a => { const u = fotoAnuncio(a); return u ? `url('${u}') center 30% / cover no-repeat` : (FONDOS_ANUNCIO[a.fondo] || FONDOS_ANUNCIO.carmesi).fondo; };
 
 /* Texto del anuncio: HTML con formato (del editor). Se limpia siempre antes de mostrarlo:
    solo etiquetas de texto, enlaces http(s), imágenes https y algunas propiedades de CSS (nada de scripts ni posiciones). */
