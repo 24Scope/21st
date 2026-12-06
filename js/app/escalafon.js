@@ -7,13 +7,13 @@ const RETRATOS_ALIAS = { pluto: 'pluto_p2', ridge: 'ridge_p2' };   // icónicos 
 const RETRATOS_ICONICOS = ['ki_adi_mundi', 'yarael_poof', 'mace_windu', 'pluto_p2', 'ridge_p2', 'bacara', 'blackout', 'bullseye', 'contrail', 'epsilon', 'etal', 'finn', 'griggs', 'jet', 'keller',
   'levet', 'mark', 'mustang', 'racetrack', 'rancor_hammer', 'shade', 'sixseed', 'spark', 'stance', 'thruster'];
 const NIVELES_ESCALAFON = [
-  { titulo: 'Mariscales',  rangos: ['MRL'],                         todas: true },
-  { titulo: 'Comandantes', rangos: ['CMD B', 'CMDM', 'CMD1', 'CMD'], todas: true },
-  { titulo: 'Capitanes',   rangos: ['CPTM', 'CPT1', 'CPT'] },
-  { titulo: 'Tenientes',   rangos: ['TTE1', 'TTE2', 'TTE', 'STTE'] },
-  { titulo: 'Sargentos',   rangos: ['SGTM', 'SGT1', 'SGT2', 'SGT'] },
+  { titulo: 'Mariscales',  rangos: ['MRL'],                         todas: true, color: '#f5b942' },
+  { titulo: 'Comandantes', rangos: ['CMD B', 'CMDM', 'CMD1', 'CMD'], todas: true, color: '#e5484d' },
+  { titulo: 'Capitanes',   rangos: ['CPTM', 'CPT1', 'CPT'],         color: '#5b9cf5' },
+  { titulo: 'Tenientes',   rangos: ['TTE1', 'TTE2', 'TTE', 'STTE'], color: '#3cc9a0' },
+  { titulo: 'Sargentos',   rangos: ['SGTM', 'SGT1', 'SGT2', 'SGT'], color: '#a3a8c8' },
   // Élites que no llegan a Sargento (los de Sargento en adelante ya están en su nivel), como en Miembros de la legión
-  { titulo: 'Élites',      filtro: m => esEliteSinSGT(m) },
+  { titulo: 'Élites',      filtro: m => esEliteSinSGT(m), color: '#b98af7' },
 ];
 // Élite: solo si lo es, con su especialidad (Reconocimiento, Asalto, Apoyo o ARC)
 // De Comandante en adelante: "Todas" (+ ARC si lo es)
@@ -98,13 +98,14 @@ async function vistaEscalafon(cont) {
       <div class="esc-principal">
         <div class="esc-niveles">
           ${niveles.map((n, i) => `
-            <section class="esc-nivel" id="esc-nivel-${i}">
-              <header class="esc-cab"><h2>${esc(n.titulo)}</h2><span>${n.lista.length}</span></header>
+            <section class="esc-nivel" id="esc-nivel-${i}" style="--nv:${n.color || 'var(--acento)'}">
+              <header class="esc-cab"><span class="esc-cab-marca"></span><h2>${esc(n.titulo)}</h2>
+                <span class="esc-cab-n">${n.lista.length} ${n.lista.length === 1 ? 'miembro' : 'miembros'}</span></header>
               <div class="esc-grilla">${n.lista.map(m => tarjeta(m, n)).join('')}</div>
             </section>`).join('')}
         </div>
       </div>
-      <aside class="esc-lateral tarjeta esc-info">
+      <aside class="esc-lateral tarjeta esc-panel">
         <header class="esc-info-cab">
           <span class="esc-info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></svg></span>
           <div><h3>Información</h3><small>21st · Legión y staff</small></div>
@@ -121,9 +122,7 @@ async function vistaEscalafon(cont) {
         </div>
         <h4 class="esc-sub">Orden de rangos del staff</h4>
         <div class="staff-escala">
-          <span class="staff-extremo">▲ Mayor rango</span>
           <ol>${RANGOS_STAFF.map((r, n) => `<li style="--c:${r.color}"><span class="staff-n">${n + 1}</span><span class="staff-nombre">${esc(r.etiqueta)}</span></li>`).join('')}</ol>
-          <span class="staff-extremo">▼ Menor rango</span>
         </div>
       </aside>
     </div>`;

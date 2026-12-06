@@ -1690,7 +1690,7 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .esc-jerarquia li::marker { color: var(--texto-3); font-size: 12px; }
 
 /* ===== Escalafón: panel de Información (v132) ===== */
-.esc-info { padding: 0; overflow: hidden; }
+.esc-panel { padding: 0; overflow: hidden; }
 .esc-info-cab { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--borde);
   background: linear-gradient(135deg, color-mix(in srgb, var(--acento-texto) 16%, transparent), transparent 70%); }
 .esc-info-cab h3 { margin: 0; font-size: 16px; }
@@ -1702,8 +1702,8 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .esc-info-bloque p { margin: 0; font-size: 12.8px; line-height: 1.55; color: var(--texto-2); }
 .esc-info-mini { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--acento-texto); background: var(--superficie); border: 1px solid var(--borde); }
 .esc-info-mini svg { width: 15px; height: 15px; }
-.esc-info .esc-sub { margin: 18px 16px 8px; display: flex; align-items: center; gap: 8px; }
-.esc-info .esc-sub::after { content: ''; flex: 1; height: 1px; background: var(--borde); }
+.esc-panel .esc-sub { margin: 18px 16px 8px; display: flex; align-items: center; gap: 8px; }
+.esc-panel .esc-sub::after { content: ''; flex: 1; height: 1px; background: var(--borde); }
 .staff-escala { margin: 0 16px 16px; display: grid; gap: 6px; }
 .staff-extremo { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); text-align: center; }
 .staff-escala ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
@@ -1716,3 +1716,32 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .staff-nombre { font-size: 13px; font-weight: 600; color: var(--texto); }
 .esc-info-bloque { flex-direction: column; gap: 7px; }
 .esc-info-tit { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--texto); }
+
+/* ===== Escalafón: niveles y tarjetas (v133) ===== */
+.esc-niveles { gap: 18px; }
+.esc-nivel { border-color: color-mix(in srgb, var(--nv) 22%, var(--borde)); background: linear-gradient(180deg, color-mix(in srgb, var(--nv) 5%, var(--superficie)), var(--superficie) 140px); }
+.esc-cab { justify-content: flex-start; gap: 10px; padding: 12px 16px; border-bottom: 1px solid color-mix(in srgb, var(--nv) 35%, var(--borde));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--nv) 20%, transparent), transparent 75%); }
+.esc-cab-marca { width: 4px; height: 20px; border-radius: 4px; background: var(--nv); box-shadow: 0 0 10px color-mix(in srgb, var(--nv) 60%, transparent); }
+.esc-cab h2 { font-size: 17px; letter-spacing: .08em; }
+.esc-cab .esc-cab-n { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--texto); padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--nv) 16%, transparent); border: 1px solid color-mix(in srgb, var(--nv) 45%, transparent); }
+.esc-grilla { gap: 12px; padding: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.esc-card { position: relative; gap: 14px; padding: 12px 14px 12px 12px; border-radius: 14px; overflow: hidden; align-items: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--nv) 7%, #2a2c44), #222437 70%); border: 1px solid color-mix(in srgb, var(--nv) 18%, var(--borde)); }
+.esc-card::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--nv); opacity: .75; }
+.esc-card:hover { border-color: color-mix(in srgb, var(--nv) 60%, transparent); box-shadow: 0 8px 22px rgba(0, 0, 0, .28), 0 0 0 1px color-mix(in srgb, var(--nv) 25%, transparent); transform: translateY(-2px); }
+.esc-retrato { width: 80px; height: 80px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nv) 35%, var(--borde-fuerte));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.esc-card .esc-info { gap: 8px; }
+.esc-titulo { align-items: center; gap: 7px; flex-wrap: nowrap; }
+.esc-grado { font-family: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; padding: 2px 7px; border-radius: 6px; color: var(--nv);
+  background: color-mix(in srgb, var(--nv) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nv) 40%, transparent); }
+.esc-nombre { font-size: 15.5px; }
+.esc-datos { gap: 4px; font-size: 12.5px; }
+.esc-datos div { grid-template-columns: 98px minmax(0, 1fr); align-items: center; }
+.esc-datos dt { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-3); }
+.esc-datos dd { font-weight: 600; }
+.esc-datos:empty { display: none; }
+.esc-datos div { grid-template-columns: 112px minmax(0, 1fr); }
+.esc-datos dt { white-space: nowrap; }
