@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=114">
+  <link rel="stylesheet" href="css/styles.css?v=115">
 </head>
 <body>
   <!-- ====================== PANTALLA DE ACCESO ====================== -->
@@ -22,12 +22,24 @@
       <p class="acceso-sub">Panel de gestión y registros de la legión</p>
 
       <!-- Se entra (y se crea la cuenta) con Discord. El mail queda solo para las cuentas viejas que todavía no lo vincularon. -->
-      <div class="acceso-discord" data-no-demo>
-        <button type="button" class="btn btn-discord ancho" id="btn-discord"><svg class="ico-discord" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a13 13 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4a13 13 0 0 1-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Entrar con Discord</button>
-        <p class="ayuda-campo">Si es tu primera vez, se crea tu cuenta y después completás tus datos de la legión.</p>
+      <div class="pestanas pestanas-discord" data-no-demo>
+        <button class="pestana activa" data-dmodo="entrar">Iniciar sesión</button>
+        <button class="pestana" data-dmodo="registrar">Registrarse</button>
+      </div>
+      <div class="acceso-discord" data-no-demo data-dpanel="entrar">
+        <button type="button" class="btn btn-discord ancho btn-entrar-discord"><svg class="ico-discord" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a13 13 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4a13 13 0 0 1-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Entrar con Discord</button>
+        <p class="ayuda-campo">¿Todavía no tenés cuenta? Tocá <b>Registrarse</b> arriba.</p>
+      </div>
+      <div class="acceso-discord" data-no-demo data-dpanel="registrar" hidden>
+        <ol class="pasos-registro">
+          <li><b>Vinculá tu Discord.</b> Te lleva a Discord para autorizar y volvés acá solo.</li>
+          <li><b>Completá tus datos de la legión:</b> rango, nombre de clon, nombre Jedi y Steam ID.</li>
+          <li><b>Esperá la aprobación.</b> Un administrador confirma quién sos y te habilita el panel.</li>
+        </ol>
+        <button type="button" class="btn btn-discord ancho btn-entrar-discord"><svg class="ico-discord" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a13 13 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4a13 13 0 0 1-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Registrarme con Discord</button>
       </div>
 
-      <details class="acceso-mail" id="acceso-mail">
+      <details class="acceso-mail" id="acceso-mail" data-dpanel="entrar">
       <summary data-no-demo>¿Tenés una cuenta vieja con mail? Entrá acá</summary>
       <div class="pestanas" data-demo hidden>
         <button class="pestana activa" data-modo="entrar">Iniciar sesión</button>
@@ -77,6 +89,8 @@
         <label class="campo"><span>Rango in-game *</span><select name="grado" required></select></label>
         <label class="campo"><span>Nombre de clon *</span><input name="clon" required minlength="2" maxlength="60" placeholder="Como figura in-game"></label>
         <label class="campo"><span>Nombre Jedi</span><input name="jedi" maxlength="60" placeholder="Dejalo vacío si no tenés"></label>
+        <label class="campo"><span>Steam ID *</span><input name="steam" class="mono" required maxlength="40" placeholder="STEAM_0:0:123456 o 7656119…"></label>
+        <p class="ayuda-campo" style="margin:-8px 0 12px">Lo ves en el juego escribiendo <span class="mono">status</span> en la consola, o en <a href="https://steamid.io" target="_blank" rel="noopener noreferrer">steamid.io</a> pegando el link de tu perfil de Steam.</p>
         <div class="campo"><span>Discord</span><div id="datos-discord"></div></div>
         <p id="datos-error" class="error" hidden></p>
         <button class="btn primario ancho" id="btn-datos">Enviar mis datos</button>
@@ -133,30 +147,30 @@
   <div id="avisos" class="avisos"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="js/config.js?v=114"></script>
-  <script src="js/api.js?v=114"></script>
-  <script src="js/app/base.js?v=114"></script>
-  <script src="js/app/tablas.js?v=114"></script>
-  <script src="js/app/inicio.js?v=114"></script>
-  <script src="js/app/planillas.js?v=114"></script>
-  <script src="js/app/miembros.js?v=114"></script>
-  <script src="js/app/calendario.js?v=114"></script>
-  <script src="js/app/reglamento.js?v=114"></script>
-  <script src="js/app/actividad.js?v=114"></script>
-  <script src="js/app/perfil.js?v=114"></script>
-  <script src="js/app/foro.js?v=114"></script>
-  <script src="js/app/inactividad.js?v=114"></script>
-  <script src="js/app/anuncios_cmd.js?v=114"></script>
-  <script src="js/app/escalafon.js?v=114"></script>
-  <script src="js/app/revision.js?v=114"></script>
-  <script src="js/app/nombres.js?v=114"></script>
-  <script src="js/app/ascensos.js?v=114"></script>
-  <script src="js/app/ascensos_bu.js?v=114"></script>
-  <script src="js/app/ascensos_detalle.js?v=114"></script>
-  <script src="js/app/usuarios.js?v=114"></script>
-  <script src="js/app/orden.js?v=114"></script>
-  <script src="js/app/retrato.js?v=114"></script>
-  <script src="js/app/debrief.js?v=114"></script>
-  <script src="js/app/arranque.js?v=114"></script>
+  <script src="js/config.js?v=115"></script>
+  <script src="js/api.js?v=115"></script>
+  <script src="js/app/base.js?v=115"></script>
+  <script src="js/app/tablas.js?v=115"></script>
+  <script src="js/app/inicio.js?v=115"></script>
+  <script src="js/app/planillas.js?v=115"></script>
+  <script src="js/app/miembros.js?v=115"></script>
+  <script src="js/app/calendario.js?v=115"></script>
+  <script src="js/app/reglamento.js?v=115"></script>
+  <script src="js/app/actividad.js?v=115"></script>
+  <script src="js/app/perfil.js?v=115"></script>
+  <script src="js/app/foro.js?v=115"></script>
+  <script src="js/app/inactividad.js?v=115"></script>
+  <script src="js/app/anuncios_cmd.js?v=115"></script>
+  <script src="js/app/escalafon.js?v=115"></script>
+  <script src="js/app/revision.js?v=115"></script>
+  <script src="js/app/nombres.js?v=115"></script>
+  <script src="js/app/ascensos.js?v=115"></script>
+  <script src="js/app/ascensos_bu.js?v=115"></script>
+  <script src="js/app/ascensos_detalle.js?v=115"></script>
+  <script src="js/app/usuarios.js?v=115"></script>
+  <script src="js/app/orden.js?v=115"></script>
+  <script src="js/app/retrato.js?v=115"></script>
+  <script src="js/app/debrief.js?v=115"></script>
+  <script src="js/app/arranque.js?v=115"></script>
 </body>
 </html>

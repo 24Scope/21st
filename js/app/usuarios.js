@@ -158,7 +158,7 @@ async function vistaUsuarios(cont) {
       return `<div class="pendiente" data-pend="${p.id}">
         <div class="pend-quien"><span class="avatar chico">${esc((p.nombre || '?').trim().charAt(0).toUpperCase())}</span>
           <div><strong>${esc(p.nombre)}</strong><small>se registró el ${fecha(p)}</small>
-          ${p.decl_clon ? `<small class="decl">Declaró: <b>${esc(p.decl_grado)}</b> · clon <b>${esc(p.decl_clon)}</b>${p.decl_jedi ? ` · Jedi <b>${esc(p.decl_jedi)}</b>` : ''}</small>` : ''}
+          ${p.decl_clon ? `<small class="decl">Declaró: <b>${esc(p.decl_grado)}</b> · clon <b>${esc(p.decl_clon)}</b>${p.decl_jedi ? ` · Jedi <b>${esc(p.decl_jedi)}</b>` : ''}${p.decl_steam ? ` · Steam <b class="mono">${esc(p.decl_steam)}</b>` : ''}</small>` : ''}
           <div class="pend-discord">${chipDiscord(p, true)}</div></div></div>
         <label class="campo"><span>Nombre en la legión</span><select class="entrada" data-campo="miembro">${optsTodos}</select></label>
         <label class="campo"><span>Rango en la legión</span><select class="entrada" data-campo="grado" ${d.miembro ? '' : 'disabled'}>${optsG}</select></label>

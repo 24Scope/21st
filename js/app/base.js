@@ -197,15 +197,17 @@ function mostrarEspera(perfil) {
     <div><span class="dato-etiqueta">Rango</span><div>${esc(perfil.decl_grado)}</div></div>
     <div><span class="dato-etiqueta">Clon</span><div>${esc(perfil.decl_clon)}</div></div>
     <div><span class="dato-etiqueta">Jedi</span><div>${esc(perfil.decl_jedi || '—')}</div></div>
+    <div><span class="dato-etiqueta">Steam ID</span><div class="mono">${esc(perfil.decl_steam || '—')}</div></div>
     <div><span class="dato-etiqueta">Discord</span><div>${perfil.discord_id ? chipDiscord(perfil) : `<span class="mono">${esc(perfil.decl_discord)}</span>`}</div></div>`;
   if (datos) {
     f.grado.innerHTML = '<option value="">— Elegí tu rango —</option>' + [...RANGOS_LEGION].reverse().map(g => `<option>${esc(g)}</option>`).join('');
     f.grado.value = perfil.decl_grado || ''; f.clon.value = perfil.decl_clon || perfil.nombre || '';
-    f.jedi.value = perfil.decl_jedi || ''; $('#datos-discord').innerHTML = chipDiscord(perfil);
+    f.jedi.value = perfil.decl_jedi || ''; f.steam.value = perfil.decl_steam || ''; $('#datos-discord').innerHTML = chipDiscord(perfil);
     $('#datos-error').hidden = true;
     f.onsubmit = async ev => {
       ev.preventDefault();
-      const d = { grado: f.grado.value, clon: f.clon.value.trim(), jedi: f.jedi.value.trim() };
+      const d = { grado: f.grado.value, clon: f.clon.value.trim(), jedi: f.jedi.value.trim(), steam: f.steam.value.trim().toUpperCase() };
+      if (!steamA64(d.steam) && !/^7656119\d{10}$/.test(d.steam)) { $('#datos-error').textContent = 'El Steam ID no es válido. Poné el STEAM_0:X:XXXXX o el SteamID64 (7656119…).'; $('#datos-error').hidden = false; return; }
       $('#btn-datos').disabled = true;
       try { await api.completarDatosCuenta(d); corrigiendoDatos = false; aviso('Datos enviados. Ahora falta que un administrador apruebe tu cuenta.'); await comprobarEspera(false); }
       catch (e) { $('#datos-error').textContent = e.message; $('#datos-error').hidden = false; }
@@ -228,9 +230,14 @@ async function comprobarEspera(conAviso = true) {
 }
 
 function iniciarAcceso() {
-  $$('.pestana').forEach(b => b.onclick = () => {
+  // Pestañas de Discord: Iniciar sesión / Registrarse (las dos entran con Discord; si es la primera vez se crea la cuenta)
+  $$('[data-dmodo]').forEach(b => b.onclick = () => {
+    $$('[data-dmodo]').forEach(x => x.classList.toggle('activa', x === b));
+    $$('[data-dpanel]').forEach(x => { x.hidden = x.dataset.dpanel !== b.dataset.dmodo; });
+  });
+  $$('.pestana[data-modo]').forEach(b => b.onclick = () => {
     modoAcceso = b.dataset.modo;
-    $$('.pestana').forEach(x => x.classList.toggle('activa', x === b));
+    $$('.pestana[data-modo]').forEach(x => x.classList.toggle('activa', x === b));
     $$('[data-solo="registrar"]').forEach(x => x.hidden = modoAcceso !== 'registrar');
     $('#btn-acceso').textContent = modoAcceso === 'registrar' ? 'Crear cuenta' : 'Entrar';
     $('[name=pass]').autocomplete = modoAcceso === 'registrar' ? 'new-password' : 'current-password';
@@ -250,10 +257,10 @@ function iniciarAcceso() {
     } catch (e) { mostrarErrorAcceso(e.message); }
     finally { btn.disabled = false; }
   };
-  $('#btn-discord').onclick = async ev => {
-    ev.currentTarget.disabled = true;
-    try { await api.entrarConDiscord(); } catch (e) { fallo(e); ev.currentTarget.disabled = false; }
-  };
+  $$('.btn-entrar-discord').forEach(b => b.onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try { await api.entrarConDiscord(); } catch (e) { fallo(e); btn.disabled = false; }
+  });
 }
 /* Discord verificado: foto, nombre y usuario (lo que devolvió Discord, no lo que escribió la persona) */
 function chipDiscord(p, conId = false) {

@@ -50,8 +50,9 @@ function crearApiSupabase() {
 
   return {
     // Discord: entrar o crear la cuenta, y vincularlo a una cuenta vieja con mail (las dos van a Discord y vuelven al panel)
-    async entrarConDiscord() { ok(await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email' } })); },
-    async vincularDiscord() { ok(await sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email' } })); },
+    // prompt=none: si ya autorizaste el panel en Discord, no vuelve a pedir permiso (la primera vez sí)
+    async entrarConDiscord() { ok(await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email', queryParams: { prompt: 'none' } } })); },
+    async vincularDiscord() { ok(await sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email', queryParams: { prompt: 'none' } } })); },
     async entrar(email, pass) {
       const d = ok(await sb.auth.signInWithPassword({ email, password: pass }));
       return perfilDe(d.user);
@@ -296,7 +297,7 @@ function crearApiSupabase() {
     },
     async cambiarEstadoCuenta(perfilId, estado) { ok(await sb.from('perfiles').update({ estado }).eq('id', perfilId)); },
     async completarDatosCuenta(d) {
-      return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi }));
+      return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi, p_steam: d.steam }));
     },
 
     suscribir(tabla, alCambiar) {
@@ -342,7 +343,7 @@ function crearApiDemo() {
     return u || null;
   }
   const perfil = u => u && ({ id: u.id, nombre: u.nombre, email: u.email, rango: u.rango, rango_manual: !!u.rango_manual || u.rango >= 8, creado_en: u.creado_en, miembro_id: u.miembro_id || null,
-    estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null });
+    estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null, decl_steam: u.decl_steam || null });
   const anotarNombre = (db, antes, d, tropa) => {
     if (!d.nombre || d.nombre === antes.nombre) return;
     d.nombres_anteriores = [antes.nombre, ...(antes.nombres_anteriores || []).filter(x => x !== antes.nombre && x !== d.nombre)].slice(0, 2);
@@ -620,7 +621,8 @@ function crearApiDemo() {
       const u = db.usuarios.find(u => u.id == uid);
       if (miembro_id && db.usuarios.some(x => x.id != uid && x.miembro_id == miembro_id)) throw new Error('Ese miembro ya está vinculado a otra cuenta.');
       let m;
-      if (!miembro_id) { m = { id: id(db), nombre: u.decl_clon, nombre_jedi: u.decl_jedi || '', discord_id: u.decl_discord || '', elite: '', activo: true, creado_en: new Date().toISOString() }; db.miembros.push(m); }
+      if (!miembro_id) { const s64 = steamA64(u.decl_steam) || (/^7656119\d{10}$/.test(u.decl_steam || '') ? u.decl_steam : '');
+        m = { id: id(db), nombre: u.decl_clon, nombre_jedi: u.decl_jedi || '', discord_id: u.decl_discord || '', steam_id: s64 ? steamDesde64(s64) : '', steam_id64: s64, elite: '', activo: true, creado_en: new Date().toISOString() }; db.miembros.push(m); }
       else if ((db.tropas || []).some(t => t.id == miembro_id)) { m = db.tropas.find(t => t.id == miembro_id); db.tropas = db.tropas.filter(t => t !== m); db.miembros.push(m); }
       else m = db.miembros.find(x => x.id == miembro_id);
       Object.assign(m, { grado, categoria: categoriaDeRango(grado) || m.categoria, activo: true, ...(elite ? { elite } : {}) });
@@ -633,9 +635,7 @@ function crearApiDemo() {
     },
     async completarDatosCuenta(d) {
       const db = leer(); const u = usuarioActual(db);
-      d.discord = String(d.discord || '').trim().replace(/^@+/, '');
-      if (d.discord.length < 2 || d.discord.length > 40) throw new Error('Escribí tu usuario de Discord (2 a 40 caracteres).');
-      Object.assign(u, { decl_grado: d.grado, decl_clon: d.clon, decl_jedi: d.jedi || null, decl_discord: d.discord, estado: 'pendiente' });
+      Object.assign(u, { decl_grado: d.grado, decl_clon: d.clon, decl_jedi: d.jedi || null, decl_steam: d.steam || null, estado: 'pendiente' });
       escribir(db); return perfil(u);
     },
 
