@@ -11,7 +11,8 @@ Base de datos 21/
 ├── css/styles.css      ← diseño
 ├── js/config.js        ← ⚙ CONFIGURACIÓN (claves, columnas, rangos, menú)
 ├── js/api.js           ← conexión con Supabase / modo demo
-├── js/app.js           ← funcionamiento de la interfaz
+├── js/app/            ← funcionamiento de la interfaz, un archivo por sección
+│                         (base.js = lo común; arranque.js va último; el orden de carga está en index.html)
 └── supabase/schema.sql ← tablas y permisos (se pega en Supabase)
 ```
 

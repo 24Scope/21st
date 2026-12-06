@@ -1,0 +1,276 @@
+/* Panel de control 21st — Perfil de un miembro y configuración de la cuenta */
+
+/* ============================================================ PERFIL DE UN MIEMBRO */
+const MINUTOS_ANULAR = 10;
+// Lo único que cuenta como actividad en el total de Revisión de actividad (las trys de 21st y de especialización no)
+const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', 'minirol'];   // igual que en la función anular_actividad de la base
+// Totales del resumen mensual: cada uno suma estas columnas en estos registros
+const TOTALES_PERFIL = [
+  { titulo: 'Actividad total', destacado: true, color: 'var(--acento)', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
+  { titulo: 'Entrenamientos', color: '#c026d3', cols: { oficiales: ['ents_21', 'ents_esp', 'ents_bu'], suboficiales: ['ents_21', 'ents_esp', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
+  { titulo: 'Roles de PJ', color: '#e879f9', cols: { oficiales: ['roles_pj'], suboficiales: ['roles_pj'], cabos: ['roles_pj'], soldados: ['roles_pj'] } },
+  { titulo: 'Miniroles', color: '#facc15', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
+  { titulo: 'Trys', color: '#94a3b8', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
+  { titulo: 'Capacitaciones', color: '#38bdf8', cols: { elites: ['n_cap'], bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] } },
+  { titulo: 'Actividad BU', color: '#7c3aed', calc: { bu: 'total' } },
+];
+// "2 años y 3 meses" desde el ingreso
+function antiguedad(desde) {
+  const h = new Date();
+  let meses = (h.getFullYear() - desde.getFullYear()) * 12 + h.getMonth() - desde.getMonth() - (h.getDate() < desde.getDate() ? 1 : 0);
+  if (meses < 1) return 'menos de un mes';
+  const a = Math.floor(meses / 12); meses %= 12;
+  return [a ? plural(a, 'año', 'años') : '', meses ? plural(meses, 'mes', 'meses') : ''].filter(Boolean).join(' y ');
+}
+
+/* Configuración de la propia cuenta: modelo del escalafón, datos de la cuenta y seguridad */
+function abrirConfigPerfil(m) {
+  const p = estado.perfil, mail = p.email || '';
+  const fila = (t, v) => `<div class="config-fila"><span>${t}</span><strong>${v}</strong></div>`;
+  abrirModal('Configuración', `
+    <div class="config-pestanas" role="tablist">
+      <button type="button" role="tab" class="activa" data-pest="modelo">Modelo</button>
+      <button type="button" role="tab" data-pest="cuenta">Cuenta</button>
+      <button type="button" role="tab" data-pest="seguridad">Seguridad</button>
+    </div>
+    <section class="config-panel" data-panel="modelo">
+      <p class="config-ayuda">Elegí el retrato que se ve en el Escalafón militar, en tu perfil y en el menú.</p>
+      <div class="modelo-opciones" id="modelo-opciones" data-listo="1"></div>
+    </section>
+    <section class="config-panel" data-panel="cuenta" hidden>
+      ${fila('Mail', `${esc(mail)} <span class="etiqueta ok">Verificado</span>`)}
+      ${fila('Usuario', esc(p.nombre || ''))}
+      ${fila('Rango en la web', esc(nombreRango(p.rango)))}
+      ${fila('Miembro vinculado', `${esc(m.grado)} ${esc(m.nombre)}`)}
+      ${p.creado_en ? fila('Cuenta creada', new Date(p.creado_en).toLocaleDateString('es-AR')) : ''}
+      <p class="config-ayuda">Para cambiar el mail o el miembro vinculado, pedíselo a un administrador.</p>
+    </section>
+    <section class="config-panel" data-panel="seguridad" hidden>
+      <div class="config-bloque">
+        <h4>Cambiar contraseña</h4>
+        <p class="config-ayuda">Para confirmar que sos vos, te mandamos un código a <strong>${esc(mail)}</strong>.</p>
+        <button type="button" class="btn primario" id="btn-enviar-codigo">Enviar código al mail</button>
+        <form id="form-pass" hidden>
+          <label class="campo"><span>Código que te llegó al mail</span><input name="codigo" class="mono" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>
+          <label class="campo"><span>Contraseña nueva <small class="tenue">(mínimo 8 caracteres)</small></span><input name="pass" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="campo"><span>Repetí la contraseña nueva</span><input name="pass2" type="password" minlength="8" autocomplete="new-password" required></label>
+          <div class="modal-pie"><button type="button" class="btn izq" id="btn-reenviar">Reenviar código</button><button class="btn primario">Guardar contraseña</button></div>
+        </form>
+      </div>
+      <div class="config-bloque">
+        <h4>Sesiones abiertas</h4>
+        <p class="config-ayuda">Cierra tu sesión en todas las computadoras y celulares donde entraste, incluida esta. Útil si entraste desde una PC que no es tuya.</p>
+        <button type="button" class="btn peligro" id="btn-salir-todos">Cerrar sesión en todos lados</button>
+      </div>
+    </section>`, c => {
+    c.closest('.modal').classList.add('modal-config');
+    pintarOpcionesModelo(m);
+    c.querySelector('.config-pestanas').onclick = ev => {
+      const b = ev.target.closest('[data-pest]'); if (!b) return;
+      $$('[data-pest]', c).forEach(x => x.classList.toggle('activa', x === b));
+      $$('[data-panel]', c).forEach(x => { x.hidden = x.dataset.panel !== b.dataset.pest; });
+    };
+    const f = $('#form-pass', c);
+    async function enviar(b) {
+      b.disabled = true;
+      try { await api.enviarCodigoSeguridad(); f.hidden = false; $('#btn-enviar-codigo', c).hidden = true; f.codigo.focus(); aviso(`Te mandamos un código a ${mail}. Revisá también spam.`); }
+      catch (e) { fallo(e); }
+      finally { b.disabled = false; }
+    }
+    $('#btn-enviar-codigo', c).onclick = ev => enviar(ev.currentTarget);
+    $('#btn-reenviar', c).onclick = ev => enviar(ev.currentTarget);
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      if (f.pass.value !== f.pass2.value) return aviso('Las dos contraseñas no coinciden.', 'error');
+      const b = $('button.primario', f); b.disabled = true;
+      try { await api.cambiarContrasena(f.pass.value, f.codigo.value.trim()); cerrarModal(); aviso('Contraseña cambiada.'); }
+      catch (e) { fallo(e); }
+      finally { b.disabled = false; }
+    };
+    $('#btn-salir-todos', c).onclick = async () => {
+      if (!await confirmar('Cerrar sesión en todos lados', 'Se va a cerrar tu sesión en todos los dispositivos, incluido este. Después tenés que volver a entrar con tu mail y contraseña.', 'Cerrar sesión')) return;
+      try { await api.salirDeTodos(); } catch {}
+      estado.perfil = null; location.hash = ''; mostrarAcceso();
+    };
+  });
+}
+
+async function vistaPerfil(cont) {
+  const idParam = estado.params?.get('id');
+  const miembroId = idParam ? +idParam : estado.perfil.miembro_id;
+  if (!miembroId) {
+    cont.innerHTML = `<div class="vacio">Tu cuenta todavía no está vinculada a un miembro de la legión.<br>Pedile a un administrador que la vincule en <strong>Usuarios y rangos</strong>,
+      o entrá a <a href="#/miembros">Miembros de la legión</a> y tocá el nombre de alguien para ver su perfil.</div>`;
+    return;
+  }
+  const [miembros, registros, actividades, tipos, perfiles, idsBU] = await Promise.all([
+    api.listarPersonas(), api.listarRegistrosMiembro(miembroId), api.listarActividadesMiembro(miembroId),
+    api.listarTiposActividad(), esAdmin() ? api.listarPerfiles() : Promise.resolve([]), idsBUActual(),
+  ]);
+  const porId = new Map(miembros.map(m => [m.id, m]));
+  const m = porId.get(miembroId);
+  if (!m) { cont.innerHTML = '<div class="vacio">Ese miembro no existe o fue borrado.</div>'; return; }
+  if (!puedeVerPerfil(m)) {
+    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Perfil privado</h2>
+      <p>No podés ver el perfil de ${esc(m.grado)} ${esc(m.nombre)}. Los oficiales ven los perfiles de élites y suboficiales, y los comandantes los de todos.</p>
+      <a class="btn" href="#/perfil">Ir a mi perfil</a></div>`;
+    return;
+  }
+  const etiqueta = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : `#${id}`; };
+  const tipoNombre = id => tipos.find(t => t.id === id)?.nombre || id;
+  const cuenta = perfiles.find(p => p.miembro_id === m.id);
+  if (!cont.isConnected) return;   // se cambió de página mientras cargaba
+  $('#titulo-seccion').textContent = `Perfil · ${m.grado} ${m.nombre}`;
+  document.title = `${m.grado} ${m.nombre} · ${NOMBRE_SITIO}`;
+
+  // Agrupar celdas por hoja (registro + mes/período). Los períodos de Soldados/Cabos cuentan en el mes en que empiezan.
+  const hojas = new Map();
+  for (const r of registros) {
+    if (r.valor === null || r.valor === '') continue;   // celdas vacías (por ejemplo, tras anular una actividad)
+    const k = `${r.categoria}|${r.anio}|${r.mes}|${r.periodo || ''}`;
+    if (!hojas.has(k)) hojas.set(k, { categoria: r.categoria, anio: r.anio, mes: r.mes, periodo: r.periodo || '', vals: {} });
+    hojas.get(k).vals[r.columna] = r.valor;
+  }
+  for (const h of hojas.values()) {
+    const cfg = CATEGORIAS[h.categoria];
+    h.calc = cfg ? calcularFila(cfg, c => h.vals[c], m) : {};
+  }
+
+  const hoy = new Date();
+  const sel = { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
+
+  const propio = m.id === estado.perfil.miembro_id;
+  const dato = (titulo, valor, extra = '') => valor ? `<div class="perfil-meta-item"><span class="dato-etiqueta">${titulo}</span><strong>${valor}</strong>${extra}</div>` : '';
+  const ingreso = m.fecha_ingreso ? new Date(m.fecha_ingreso + 'T00:00:00') : null;
+  cont.innerHTML = `
+    <section class="perfil-hero tarjeta">
+      <div class="perfil-avatar con-retrato ${retratoDe(m, idsBU).tipo}" id="perfil-retrato">${imgRetrato(m, idsBU)}</div>
+      <div class="perfil-principal">
+        <div class="perfil-sobre">${esc(tituloCat(m.categoria))}${ELITES[m.elite] ? ` · ${esc(ELITES[m.elite])}` : ''}</div>
+        <h2 class="perfil-nombre">${esc(m.grado)} ${esc(m.nombre)}
+          ${tieneIconico(m) ? `<span class="etiqueta admin" title="Nombre icónico">${esc(m.nombre_iconico)}</span>` : ''}
+          ${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : ''}
+          ${m.activo === false ? '<span class="etiqueta">De baja</span>' : ''}</h2>
+        <div class="perfil-meta">
+          ${dato('Discord', m.discord_id ? `<span class="mono">${esc(m.discord_id)}</span>` : '')}
+          ${dato('Ingreso', ingreso ? ingreso.toLocaleDateString('es-AR') : '', ingreso ? `<small>${esc(antiguedad(ingreso))}</small>` : '')}
+          ${dato(antesDe(m).length === 1 ? 'Nombre anterior' : 'Nombres anteriores', esc(antesDe(m).join(', ')))}
+          ${dato('Cuenta vinculada', cuenta && !propio ? esc(cuenta.nombre) : '')}
+        </div>
+      </div>
+      <div class="perfil-acciones">
+        ${propio ? `<button class="btn" id="btn-config-perfil"><span aria-hidden="true">⚙</span> Configuración</button>` : ''}
+        <a class="btn chico" href="#/miembros">← Miembros</a>
+      </div>
+    </section>
+
+    <section class="tarjeta perfil-bloque">
+      <header class="perfil-bloque-cab">
+        <div><h3>Resumen del mes</h3><p class="tenue" id="perfil-requisito"></p></div>
+        <div class="perfil-mes">
+          <div class="selector-anio">
+            <button data-mov="-1" aria-label="Mes anterior">‹</button>
+            <span id="txt-mes-perfil" style="min-width:140px"></span>
+            <button data-mov="1" aria-label="Mes siguiente">›</button>
+          </div>
+          <button class="btn chico" id="btn-mes-actual">Mes actual</button>
+        </div>
+      </header>
+      <div class="perfil-totales" id="perfil-totales"></div>
+    </section>
+
+    <section class="tarjeta perfil-bloque">
+      <header class="perfil-bloque-cab"><h3 id="titulo-actividades">Actividades registradas</h3><span class="perfil-cuenta" id="cuenta-actividades"></span></header>
+      <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
+        <th>Fecha</th><th>Actividad</th><th>Rol</th><th data-ancho-min="150" data-sin-cortar>Con</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Registrada el</th><th>Informe</th>
+      </tr></thead><tbody id="perfil-actividades"></tbody></table></div>
+    </section>
+
+    <section class="tarjeta perfil-bloque" id="bloque-anuladas" hidden>
+      <header class="perfil-bloque-cab"><div><h3 id="titulo-anuladas">Actividades anuladas</h3>
+        <p class="tenue">No suman en las tablas. Se muestran solo para control.</p></div></header>
+      <div class="envoltorio-tabla"><table class="datos tabla-actividades"><thead><tr>
+        <th>Fecha</th><th>Actividad</th><th>Rol</th><th data-ancho-min="150" data-sin-cortar>Con</th><th data-ancho-min="150" data-sin-cortar>Cargada por</th><th>Anulada el</th><th>Informe</th>
+      </tr></thead><tbody id="perfil-anuladas"></tbody></table></div>
+    </section>`;
+  if (propio) $('#btn-config-perfil').onclick = () => abrirConfigPerfil(m);
+
+  // Una fila de actividad. En las anuladas, la penúltima columna muestra cuándo se anuló.
+  function filaActividad(a) {
+    const otros = a.participantes.filter(id => id !== m.id);
+    const cuando = a.anulada ? a.anulada_en : a.creado_en;
+    return `<tr>
+      <td>${new Date(a.fecha + 'T00:00:00').toLocaleDateString('es-AR')}${a.hora ? `<span class="sub">${esc(a.hora)}</span>` : ''}</td>
+      <td><strong>${esc(tipoNombre(a.tipo))}${a.especializacion ? ` · ${esc(ESPECIALIZACIONES_TRY[a.especializacion] || a.especializacion)}` : ''}</strong>${a.notas ? `<span class="sub" title="${esc(a.notas)}">${esc(a.notas.slice(0, 60))}</span>` : ''}</td>
+      <td>${a.autor_miembro === m.id ? 'Organizó' : 'Participó'}</td>
+      <td style="white-space:normal;min-width:140px">${otros.length ? otros.map(id => `<a class="link-perfil" href="#/perfil?id=${id}">${esc(etiqueta(id))}</a>`).join(', ') : '<span class="tenue">—</span>'}</td>
+      <td>${a.autor_miembro ? `<a class="link-perfil" href="#/perfil?id=${a.autor_miembro}">${esc(etiqueta(a.autor_miembro))}</a>` : '—'}</td>
+      <td>${cuando ? new Date(cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
+      <td class="acciones"><a class="btn chico" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Abrir en Discord ↗</a>${botonAnular(a)}</td>
+    </tr>`;
+  }
+
+  // Quien cargó la actividad puede anularla desde su perfil durante los primeros minutos (la base lo vuelve a controlar)
+  function minutosParaAnular(a) {
+    if (a.anulada || a.autor_perfil !== estado.perfil.id) return 0;
+    return Math.max(0, MINUTOS_ANULAR - (Date.now() - new Date(a.creado_en)) / 60000);
+  }
+  function botonAnular(a) {
+    const min = minutosParaAnular(a);
+    if (!min) return '';
+    const txt = min < 1 ? 'menos de 1 min' : `${Math.ceil(min)} min`;
+    return ` <button class="btn chico peligro" data-anular="${a.id}" title="Podés anularla durante ${MINUTOS_ANULAR} minutos desde que la cargaste">Anular (queda${min < 1 || Math.ceil(min) === 1 ? '' : 'n'} ${txt})</button>`;
+  }
+
+  function pintar() {
+    const nombreMes = `${MESES[sel.mes - 1]} ${sel.anio}`;
+    $('#txt-mes-perfil').textContent = nombreMes;
+    $('#titulo-actividades').textContent = `Actividades de ${nombreMes}`;
+    const delMes = [...hojas.values()].filter(h => h.anio === sel.anio && h.mes === sel.mes);
+
+    // Totales
+    $('#perfil-totales').innerHTML = TOTALES_PERFIL.map(t => {
+      let total = 0;
+      for (const h of delMes) {
+        if (t.calc?.[h.categoria]) total += numero(h.calc[t.calc[h.categoria]]);
+        for (const c of t.cols?.[h.categoria] || []) total += numero(h.vals[c]);
+      }
+      return `<div class="perfil-stat ${t.destacado ? 'destacado' : ''} ${total ? '' : 'cero'}" style="--c:${t.color}" ${t.ayuda ? `title="${esc(t.ayuda)}"` : ''}>
+        <span class="perfil-stat-n">${formatoNum(total)}</span><span class="perfil-stat-t">${esc(t.titulo)}</span></div>`;
+    }).join('');
+
+    // Requisito del mes (Oficiales / Suboficiales)
+    const principal = delMes.find(h => h.calc?.requisitos);
+    $('#perfil-requisito').innerHTML = principal ? `Requisito del mes en ${esc(CATEGORIAS[principal.categoria].titulo)}: <strong>${esc(principal.calc.requisitos)}</strong>` : 'Totales de las tablas del mes.';
+
+    // Actividades del mes con su link
+    const delMesActs = actividades.filter(a => +a.fecha.slice(0, 4) === sel.anio && +a.fecha.slice(5, 7) === sel.mes);
+    const acts = delMesActs.filter(a => !a.anulada), anuladas = delMesActs.filter(a => a.anulada);
+    const hayHistorial = delMes.length > 0;
+    $('#bloque-anuladas').hidden = !anuladas.length;
+    $('#cuenta-actividades').textContent = acts.length ? plural(acts.length, 'actividad', 'actividades') : '';
+    $('#titulo-anuladas').textContent = `Actividades anuladas en ${nombreMes} (${anuladas.length})`;
+    $('#perfil-anuladas').innerHTML = anuladas.map(filaActividad).join('');
+    $('#perfil-actividades').innerHTML = acts.length ? acts.map(filaActividad).join('') : `<tr><td colspan="7" class="vacio">${hayHistorial
+      ? 'Este mes no tiene actividades cargadas desde la página. Los números de arriba vienen del historial de los Excel, que no tiene informes.'
+      : 'Sin actividades registradas en este mes.'}</td></tr>`;
+  }
+
+  $$('[data-mov]', cont).forEach(b => b.onclick = () => {
+    const d = new Date(sel.anio, sel.mes - 1 + +b.dataset.mov, 1);
+    sel.anio = d.getFullYear(); sel.mes = d.getMonth() + 1; pintar();
+  });
+  $('#btn-mes-actual').onclick = () => { sel.anio = hoy.getFullYear(); sel.mes = hoy.getMonth() + 1; pintar(); };
+  $('#perfil-actividades').onclick = async ev => {
+    const b = ev.target.closest('[data-anular]'); if (!b) return;
+    const a = actividades.find(x => x.id == b.dataset.anular);
+    if (!await confirmar('Anular actividad', `Se va a anular "${tipoNombre(a.tipo)}" del ${new Date(a.fecha + 'T00:00:00').toLocaleDateString('es-AR')} y se descuenta de las tablas de ${a.participantes.length} participante${a.participantes.length === 1 ? '' : 's'}.`, 'Anular')) return;
+    try { await api.anularActividad(a.id); aviso('Actividad anulada y descontada.'); navegar(); } catch (e) { fallo(e); }
+  };
+  // Mientras haya actividades que todavía se pueden anular, se actualiza el contador; al vencer, el botón desaparece
+  if (actividades.some(a => minutosParaAnular(a) > 0)) {
+    const reloj = setInterval(() => { if ($('#perfil-actividades')) pintar(); else clearInterval(reloj); }, 20000);
+    alSalir(cont, () => clearInterval(reloj));
+  }
+  pintar();
+}
