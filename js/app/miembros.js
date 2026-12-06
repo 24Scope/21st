@@ -99,7 +99,7 @@ async function vistaMiembros(cont) {
       <select class="entrada" id="filtro-cat" style="max-width:220px"><option value="">Todas las categorías</option>${opcionesCat}</select>
       <span class="espacio"></span>
       <button class="btn chico" id="btn-csv-miembros">Exportar CSV</button>
-      ${editable ? '<button class="btn chico" id="btn-bajas" hidden></button><button class="btn primario" id="btn-nuevo">+ Agregar miembro</button>' : ''}
+      ${editable && esAdmin() ? '<button class="btn chico" id="btn-bajas" hidden></button>' : ''}${editable ? '<button class="btn primario" id="btn-nuevo">+ Agregar miembro</button>' : ''}
     </div>
     <div class="envoltorio-tabla"><table class="datos tabla-miembros"><thead><tr>
       <th>Rango</th><th data-ancho-min="150" data-sin-cortar>Nombre clon</th><th data-ancho-min="170" data-sin-cortar>Nombre Jedi</th><th>Icónico</th>
@@ -301,7 +301,7 @@ async function vistaMiembros(cont) {
     if (bo) {
       const m = miembros.find(x => x.id == bo.dataset.borrar);
       if (!await confirmar('Dar de baja', `¿Dar de baja a ${m.grado} ${m.nombre}? Sale de la lista de miembros y de las planillas desde el mes que viene. `
-        + `En las planillas de este mes y de los anteriores sigue figurando con todos sus registros. Se puede reincorporar desde "Dados de baja".`, 'Dar de baja')) return;
+        + `En las planillas de este mes y de los anteriores sigue figurando con todos sus registros. ${esAdmin() ? 'Se puede reincorporar desde "Dados de baja".' : 'Solo el Administrador Web puede reincorporarlo.'}`, 'Dar de baja')) return;
       try {
         await api.darBajaMiembro(m.id, true);
         todos = await api.listarMiembros(); miembros = deLaLista(todos); pintar(); aviso(`${m.nombre} quedó dado de baja.`);
