@@ -17,19 +17,20 @@ const NIVELES_ESCALAFON = [
 ];
 // Élite: solo si lo es, con su especialidad (Reconocimiento, Asalto, Apoyo o ARC)
 const eliteEsc = m => ELITES[m.elite] ? ELITES[m.elite].replace(/ Élite$/, '') : '';
-// Rangos del staff de Unity, de mayor a menor (como en el Discord). Los carga solo el Administrador Web.
+// Rangos del staff de Unity, de mayor a menor, con el color de su reborde (como en el Discord). Los carga solo el Administrador Web.
+// "nombre" es el valor guardado en la base; "etiqueta", cómo se muestra en el orden de rangos.
 const RANGOS_STAFF = [
-  { nombre: 'Ejecutivo Unity',             area: 'Dirección',  texto: 'Conducción general de Unity. Tienen la última palabra sobre el servidor y el resto del staff.' },
-  { nombre: 'Director/a de Event Masters', area: 'Eventos',    texto: 'Dirige el equipo de eventos: aprueba, organiza y supervisa a los Game Leaders, Game Masters y Event Masters.' },
-  { nombre: 'Director/a de Moderadores',   area: 'Moderación', texto: 'Dirige el equipo de moderación: supervisa a los moderadores y resuelve los casos más delicados.' },
-  { nombre: 'Game Leader',                 area: 'Eventos',    texto: 'Lidera eventos grandes y coordina a los Game Masters y Event Masters que participan.' },
-  { nombre: 'Senior Mod',                  area: 'Moderación', texto: 'Moderador con experiencia: revisa sanciones, guía a los demás moderadores y atiende casos complejos.' },
-  { nombre: 'Game Master',                 area: 'Eventos',    texto: 'Arma y conduce eventos y misiones en el servidor, con sus propios escenarios.' },
-  { nombre: 'Moderador de Élite',          area: 'Moderación', texto: 'Moderador de confianza: atiende reportes y sanciona, con más atribuciones que un moderador.' },
-  { nombre: 'Event Master',                area: 'Eventos',    texto: 'Hace y acompaña eventos en el servidor (personajes, situaciones y apoyo a los Game Masters).' },
-  { nombre: 'Moderador/a',                 area: 'Moderación', texto: 'Hace cumplir las normas del servidor: atiende reportes, tickets y sanciona cuando hace falta.' },
+  { nombre: 'Ejecutivo Unity',             etiqueta: 'Ejecutivos Unity',            color: '#ef4444' },
+  { nombre: 'Director/a de Moderadores',   etiqueta: 'Director/a de Moderadores',   color: '#16a34a' },
+  { nombre: 'Director/a de Event Masters', etiqueta: 'Director/a de Event Master',  color: '#eab308' },
+  { nombre: 'Senior Mod',                  etiqueta: 'Senior Mod',                  color: '#4ade80' },
+  { nombre: 'Game Leader',                 etiqueta: 'Game Leader',                 color: '#fde047' },
+  { nombre: 'Moderador de Élite',          etiqueta: 'Mod Élite',                   color: '#22d3ee' },
+  { nombre: 'Game Master',                 etiqueta: 'Game Master',                 color: '#f97316' },
+  { nombre: 'Moderador/a',                 etiqueta: 'Moderador',                   color: '#3b82f6' },
+  { nombre: 'Event Master',                etiqueta: 'Event Master',                color: '#c2410c' },
 ];
-const ordenStaff = r => { const i = RANGOS_STAFF.findIndex(x => x.nombre === r); return i < 0 ? 99 : i; };
+const colorStaff = r => RANGOS_STAFF.find(x => x.nombre === r)?.color || 'var(--borde-fuerte)';
 // Modelos que puede usar un miembro: su icónico (si tiene modelo), el de la BU (si está en la BU) y siempre el GM
 function modelosDe(m, idsBU) {
   const lista = [];
@@ -63,7 +64,6 @@ async function vistaEscalafon(cont) {
   const [miembros, idsBU] = await Promise.all([api.listarMiembros(), idsBUActual()]);
 
   const activos = miembros.filter(m => m.activo);
-  const enStaff = activos.filter(m => m.rango_staff).sort((a, b) => ordenStaff(a.rango_staff) - ordenStaff(b.rango_staff) || compararRango(a, b));
   const niveles = NIVELES_ESCALAFON.map(n => {
     const set = new Set((n.rangos || []).map(normRango));
     const entra = n.filtro || (m => set.has(normRango(m.grado)));
@@ -86,7 +86,7 @@ async function vistaEscalafon(cont) {
           ${dato('Nombre icónico', tieneIconico(m) ? m.nombre_iconico : '')}
           ${dato('Nombre Jedi', (m.nombre_jedi || '').trim())}
           ${dato('Élite', eliteEsc(m))}
-          ${dato('Rango en el staff', m.rango_staff)}
+          ${m.rango_staff ? `<div><dt>Rango en el staff</dt><dd><span class="staff-tag" style="--c:${colorStaff(m.rango_staff)}">${esc(m.rango_staff)}</span></dd></div>` : ''}
         </dl>
       </div>
     </article>`;
@@ -105,19 +105,12 @@ async function vistaEscalafon(cont) {
       </div>
       <aside class="esc-lateral tarjeta">
         <h3>Información</h3>
-        <h4 class="esc-sub">Miembros de la 21 en el staff de Unity</h4>
-        <p class="tenue esc-p">Estos miembros de la legión también forman parte del staff del servidor. Se los puede contactar para coordinar eventos o por temas de moderación.</p>
-        ${enStaff.length ? `<ul class="esc-staff">${enStaff.map(m => `<li><a href="#/perfil?id=${m.id}"><strong>${esc(m.grado)} ${esc(m.nombre)}</strong></a><span>${esc(m.rango_staff)}</span></li>`).join('')}</ul>`
-          : '<p class="tenue esc-p">Por ahora no hay miembros de la legión en el staff.</p>'}
-        <h4 class="esc-sub">Orden jerárquico del staff</h4>
-        <p class="tenue esc-p">De mayor a menor. El staff se divide en dos áreas: <b>Eventos</b> y <b>Moderación</b>.</p>
-        <ol class="esc-jerarquia">${RANGOS_STAFF.map(r => `<li><div><strong>${esc(r.nombre)}</strong><span class="esc-area ${r.area === 'Eventos' ? 'ev' : r.area === 'Moderación' ? 'mod' : 'dir'}">${esc(r.area)}</span></div><p>${esc(r.texto)}</p></li>`).join('')}</ol>
-        <h4 class="esc-sub">Cómo pueden ayudar a la legión</h4>
-        <ul class="esc-p esc-ayuda">
-          <li><b>Eventos:</b> armar misiones, entrenamientos o escenarios para la legión y coordinar fechas con la comandancia.</li>
-          <li><b>Moderación:</b> resolver reportes y problemas de conducta en el servidor que afecten a la legión.</li>
-          <li><b>Comunicación:</b> llevar al staff las propuestas o inquietudes de la legión y traer las novedades del servidor.</li>
-        </ul>
+        <p class="esc-p">En el escalafón militar encontrarás la estructura jerárquica de la 21st y sus miembros, ordenados de mayor a menor rango.
+          También estará información importante de cada miembro, como el nombre de su Jedi, su rango en el staff, el icónico y si es Élite o no.</p>
+        <p class="esc-p">Para mayor coordinación y entendimiento de cuál es la relación del staff y la legión, se deja a disposición el orden de los rangos del staff.
+          Ante cualquier consulta relacionada con lo mismo, se podrá contactar a las personas que pertenecen a él.</p>
+        <h4 class="esc-sub">Orden de rangos del staff</h4>
+        <ol class="esc-jerarquia">${RANGOS_STAFF.map(r => `<li><span class="staff-tag" style="--c:${r.color}">${esc(r.etiqueta)}</span></li>`).join('')}</ol>
       </aside>
     </div>`;
 }
