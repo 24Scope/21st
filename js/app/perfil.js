@@ -2,6 +2,34 @@
 
 /* ============================================================ PERFIL DE UN MIEMBRO */
 const MINUTOS_ANULAR = 10;
+const TXT_SIN_PERMISO_PERFIL = 'No posees los permisos suficientes para acceder a este perfil.';
+
+// Links a perfiles sin permiso: ni siquiera se entra, solo sale el aviso.
+// Se usa una lista liviana de miembros (id y categoría) que se actualiza cada 5 minutos.
+let cachePermisoPerfil = null, cachePermisoPerfilEn = 0;
+function personasParaPermiso() {
+  if (!cachePermisoPerfil || Date.now() - cachePermisoPerfilEn > 5 * 60e3) {
+    cachePermisoPerfilEn = Date.now();
+    cachePermisoPerfil = api.listarPersonas().then(ps => new Map(ps.map(p => [p.id, p]))).catch(e => { cachePermisoPerfil = null; throw e; });
+  }
+  return cachePermisoPerfil;
+}
+document.addEventListener('click', async ev => {
+  const a = ev.target.closest?.('a[href^="#/perfil?"]');
+  if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0 || !estado.perfil) return;
+  if (esAdmin() || miRango() >= 6) return;   // Comandancia ve todos los perfiles
+  const id = +new URLSearchParams(a.getAttribute('href').split('?')[1]).get('id');
+  if (!id || id === estado.perfil.miembro_id) return;
+  ev.preventDefault();
+  let m;
+  try { m = (await personasParaPermiso()).get(id); } catch { m = null; }
+  if (m && !puedeVerPerfil(m)) return aviso(TXT_SIN_PERMISO_PERFIL, 'error');
+  location.hash = a.getAttribute('href');
+}, true);
+// Al pasar el mouse por un link a un perfil ya se trae la lista, así el clic responde al instante
+document.addEventListener('pointerover', ev => {
+  if (estado.perfil && !esAdmin() && miRango() < 6 && ev.target.closest?.('a[href^="#/perfil?"]')) personasParaPermiso().catch(() => {});
+});
 // Lo único que cuenta como actividad en el total de Revisión de actividad (las trys de 21st y de especialización no)
 const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', 'minirol'];   // igual que en la función anular_actividad de la base
 // Totales del resumen mensual: cada uno suma estas columnas en estos registros
@@ -111,12 +139,9 @@ async function vistaPerfil(cont) {
   const m = porId.get(miembroId);
   if (!m) { cont.innerHTML = '<div class="vacio">Ese miembro no existe o fue borrado.</div>'; return; }
   if (!puedeVerPerfil(m)) {
-    // Sin permiso: aviso y vuelve a donde estaba (si entró directo por el link, queda el mensaje en la página)
-    const txt = 'No posees los permisos suficientes para acceder a este perfil.';
-    aviso(txt, 'error');
-    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Sin permisos</h2><p>${txt}</p>
+    // Solo se llega acá pegando el link a mano: los clics en el panel ya se frenan antes de entrar
+    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Sin permisos</h2><p>${TXT_SIN_PERMISO_PERFIL}</p>
       <a class="btn" href="#/perfil">Ir a mi perfil</a></div>`;
-    if (history.length > 1) history.back();
     return;
   }
   const etiqueta = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : `#${id}`; };
