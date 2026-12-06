@@ -468,7 +468,7 @@ function crearApiDemo() {
     async guardarAnuncio(a) {
       const db = leer(); const u = usuarioActual(db); if (!u || u.rango < 6) throw new Error('No tenés permiso para hacer esto.');
       db.anuncios = db.anuncios || []; const ahora = new Date().toISOString();
-      const limpio = { ...a, titulo: a.titulo.trim(), etiqueta: (a.etiqueta || '').trim().toUpperCase(), bajada: (a.bajada || '').trim(), autor_nombre: (a.autor_nombre || '').trim() || 'Comandancia 21st' };
+      const limpio = { ...a, titulo: a.titulo.trim(), etiqueta: (a.etiqueta || '').trim().toUpperCase(), bajada: (a.bajada || '').trim(), autor_miembro: a.autor_miembro || null, autor_nombre: a.autor_miembro ? a.autor_nombre : 'Comandancia 21st' };
       if (a.id) { const x = db.anuncios.find(y => y.id === a.id); Object.assign(x, limpio, { editado_en: ahora }); escribir(db); return x; }
       const n = { ...limpio, id: id(db), creado_en: ahora }; db.anuncios.push(n); escribir(db); return n;
     },

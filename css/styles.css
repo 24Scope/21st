@@ -1093,6 +1093,19 @@ body.ordenando .barra-superior::after { width: 100%; }
 .anuncio-tarjeta { display: block; padding: 10px; text-decoration: none; color: var(--texto); transition: border-color .15s, transform .15s; }
 .anuncio-tarjeta:hover { border-color: var(--acento); transform: translateY(-2px); }
 .anuncio-tarjeta-pie { display: flex; justify-content: space-between; gap: 8px; padding: 10px 4px 2px; color: var(--texto-3); font-size: 12.5px; }
+.anc-firma { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.anc-firma-foto { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--superficie-2); border: 1px solid var(--borde-fuerte); }
+.anc-firma-foto img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.anc-firma-foto.escudo { display: grid; place-items: center; padding: 5px; }
+.anc-firma-foto.escudo img { object-fit: contain; }
+.anc-firma-txt { display: grid; line-height: 1.25; min-width: 0; }
+.anc-firma-txt strong { color: var(--texto); font-size: 14px; }
+.anc-firma-txt small { color: var(--texto-3); font-size: 12px; }
+.anc-firma.chica .anc-firma-foto { width: 28px; height: 28px; }
+.anc-firma.chica .anc-firma-txt strong { font-size: 12.5px; }
+.anc-firma.chica .anc-firma-txt small { font-size: 11px; }
+.anuncio-ampliado-meta { align-items: center; }
+.anuncio-tarjeta-pie { align-items: center; }
 .anuncios-cmd { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; max-width: 1200px; align-items: start; }
 .anuncios-cmd-lado { display: grid; gap: 18px; }
 .anc-fondos { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -182,10 +182,25 @@ const bannerAnuncio = (a, grande = false) => `
     <strong class="anuncio-banner-titulo">${a.fijado ? '📌 ' : ''}${esc(a.titulo || 'Título del anuncio')}</strong>
     ${a.bajada ? `<span class="anuncio-banner-bajada">${esc(a.bajada)}</span>` : ''}
   </div>`;
-function abrirAnuncio(a) {
+/* Firma: Comandancia 21st (con el escudo) o la persona que lo publicó (con su retrato, nombre y rango) */
+let promesaFirmas = null;
+const datosFirmas = () => promesaFirmas = promesaFirmas || Promise.all([api.listarMiembros(), idsBUActual()])
+  .then(([ms, ids]) => ({ porId: new Map(ms.map(m => [m.id, m])), ids })).catch(e => { promesaFirmas = null; throw e; });
+function firmaAnuncio(a, df, chica = false) {
+  const m = a.autor_miembro ? df?.porId.get(a.autor_miembro) : null;
+  const clase = `anc-firma${chica ? ' chica' : ''}`;
+  if (!a.autor_miembro) return `<span class="${clase}"><span class="anc-firma-foto escudo"><img src="img/logo-21.png" alt=""></span>
+    <span class="anc-firma-txt"><strong>Comandancia 21st</strong><small>Legión 21st</small></span></span>`;
+  if (!m) return `<span class="${clase}"><span class="anc-firma-txt"><strong>${esc(a.autor_nombre || '')}</strong></span></span>`;
+  const extra = [m.grado, ELITES[m.elite] ? m.elite : ''].filter(Boolean).join(' · ');
+  return `<span class="${clase}"><span class="anc-firma-foto">${imgRetrato(m, df.ids)}</span>
+    <span class="anc-firma-txt"><strong>${esc(m.nombre)}</strong><small>${esc(extra)}</small></span></span>`;
+}
+async function abrirAnuncio(a) {
+  const df = await datosFirmas().catch(() => null);
   abrirModal(a.titulo, `
     ${bannerAnuncio(a, true)}
-    <div class="anuncio-ampliado-meta"><span>${esc(a.autor_nombre || 'Comandancia 21st')}</span><span>${fechaAnuncio(a)}${a.editado_en ? ' · editado' : ''}</span></div>
+    <div class="anuncio-ampliado-meta">${firmaAnuncio(a, df)}<span>${fechaAnuncio(a)}${a.editado_en ? ' · editado' : ''}</span></div>
     <div class="anuncio-cuerpo">${textoForo(a.cuerpo || '')}</div>`);
   $('#modal-fondo .modal').classList.add('modal-anuncio');
 }
@@ -196,13 +211,13 @@ document.addEventListener('click', ev => {
 });
 
 async function vistaAnuncios(cont) {
-  const anuncios = await api.listarAnuncios();
+  const [anuncios, df] = await Promise.all([api.listarAnuncios(), datosFirmas().catch(() => null)]);
   anuncios.forEach(a => ANUNCIOS_VISTOS.set(a.id, a));
   cont.innerHTML = `
     <div class="herramientas"><a class="btn chico" href="#/inicio">← Inicio</a></div>
     <div class="anuncios-grilla">${anuncios.length ? anuncios.map(a => `
       <a class="tarjeta anuncio-tarjeta" href="#/anuncios" data-anuncio="${a.id}">
         ${bannerAnuncio(a)}
-        <div class="anuncio-tarjeta-pie"><span>${esc(a.autor_nombre || 'Comandancia 21st')}</span><span>${fechaAnuncio(a)}</span></div>
+        <div class="anuncio-tarjeta-pie">${firmaAnuncio(a, df, true)}<span>${fechaAnuncio(a)}</span></div>
       </a>`).join('') : '<div class="vacio">No hay anuncios.</div>'}</div>`;
 }

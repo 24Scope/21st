@@ -2,8 +2,11 @@
    Comandante en adelante crea, edita, fija y borra los anuncios del Inicio. La base controla el permiso. */
 
 async function vistaAnunciosCmd(cont) {
-  let anuncios = await api.listarAnuncios();
+  let [anuncios, df] = await Promise.all([api.listarAnuncios(), datosFirmas().catch(() => null)]);
   let editando = null;   // id del anuncio que se está editando (null = nuevo)
+  let firmaOriginal = null;   // al editar uno firmado por otra persona, se puede mantener su firma
+  const miId = estado.perfil.miembro_id, yo = miId ? df?.porId.get(miId) : null;
+  const nombreDe = id => { const m = df?.porId.get(id); return m ? `${m.grado} ${m.nombre}` : 'otra persona'; };
 
   cont.innerHTML = `
     <div class="anuncios-cmd">
@@ -14,7 +17,7 @@ async function vistaAnunciosCmd(cont) {
           <label class="campo"><span>Título</span><input name="titulo" maxlength="120" required autocomplete="off"></label>
           <div class="fila-campos">
             <label class="campo"><span>Etiqueta <small class="tenue">(opcional, ej. EVENTOS)</small></span><input name="etiqueta" maxlength="30" autocomplete="off"></label>
-            <label class="campo"><span>Firma</span><input name="autor_nombre" maxlength="60" placeholder="Comandancia 21st" autocomplete="off"></label>
+            <label class="campo"><span>Firmar como</span><select name="firma"></select></label>
           </div>
           <label class="campo"><span>Bajada <small class="tenue">(opcional; una frase debajo del título)</small></span><input name="bajada" maxlength="200" autocomplete="off"></label>
           <div class="campo"><span>Fondo del banner <small class="tenue">(más adelante, fotos)</small></span>
@@ -38,10 +41,13 @@ async function vistaAnunciosCmd(cont) {
   const f = $('#form-anc');
   let fondo = 'carmesi';
   const datos = () => ({ titulo: f.titulo.value, etiqueta: f.etiqueta.value.trim().toUpperCase(), bajada: f.bajada.value.trim(),
-    autor_nombre: f.autor_nombre.value.trim(), cuerpo: f.cuerpo.value, fijado: f.fijado.checked, fondo });
+    autor_miembro: f.firma.value === 'propia' ? miId : f.firma.value === 'original' ? firmaOriginal : null,
+    autor_nombre: f.firma.value === 'propia' && yo ? `${yo.grado} ${yo.nombre}` : f.firma.value === 'original' ? nombreDe(firmaOriginal) : 'Comandancia 21st',
+    cuerpo: f.cuerpo.value, fijado: f.fijado.checked, fondo });
   function pintarPrevia() {
     $$('#anc-fondos [data-fondo]').forEach(b => b.classList.toggle('activo', b.dataset.fondo === fondo));
-    $('#anc-previa').innerHTML = bannerAnuncio(datos(), true);
+    const d = datos();
+    $('#anc-previa').innerHTML = bannerAnuncio(d, true) + `<div class="anuncio-ampliado-meta">${firmaAnuncio(d, df)}<span>${fechaAnuncio(d)}</span></div>`;
   }
   f.addEventListener('input', pintarPrevia);
   $('#anc-fondos').onclick = ev => { const b = ev.target.closest('[data-fondo]'); if (b) { fondo = b.dataset.fondo; pintarPrevia(); } };
@@ -49,7 +55,12 @@ async function vistaAnunciosCmd(cont) {
   function cargar(a) {
     editando = a?.id ?? null;
     f.titulo.value = a?.titulo || ''; f.etiqueta.value = a?.etiqueta || ''; f.bajada.value = a?.bajada || '';
-    f.autor_nombre.value = a?.autor_nombre || ''; f.cuerpo.value = a?.cuerpo || ''; f.fijado.checked = !!a?.fijado;
+    firmaOriginal = a?.autor_miembro && a.autor_miembro !== miId ? a.autor_miembro : null;
+    f.firma.innerHTML = '<option value="comandancia">Comandancia 21st</option>'
+      + (yo ? `<option value="propia">${esc(yo.grado)} ${esc(yo.nombre)} (vos)</option>` : '')
+      + (firmaOriginal ? `<option value="original">${esc(nombreDe(firmaOriginal))} (firma actual)</option>` : '');
+    f.firma.value = firmaOriginal ? 'original' : a?.autor_miembro && yo ? 'propia' : 'comandancia';
+    f.cuerpo.value = a?.cuerpo || ''; f.fijado.checked = !!a?.fijado;
     fondo = FONDOS_ANUNCIO[a?.fondo] ? a.fondo : 'carmesi';
     $('#anc-titulo-form').textContent = a ? 'Editar anuncio' : 'Nuevo anuncio';
     $('#anc-guardar').textContent = a ? 'Guardar cambios' : 'Publicar';
