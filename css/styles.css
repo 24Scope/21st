@@ -979,15 +979,17 @@ body.ordenando .barra-superior::after { width: 100%; }
 .link-suave { color: var(--texto-2); font-size: 13px; text-decoration: none; }
 .link-suave:hover { color: var(--acento-texto); }
 /* anuncios */
-.anuncio-principal { display: block; text-decoration: none; color: var(--texto); padding: 12px 14px; border-radius: 10px;
-  border: 1px solid var(--borde); border-left: 3px solid var(--acento); background: var(--superficie-2); transition: border-color .15s; }
-.anuncio-principal:hover { border-color: var(--acento); }
-.anuncio-principal-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.anuncio-principal p { margin: 8px 0 0; color: var(--texto-2); font-size: 13.5px; line-height: 1.55; white-space: pre-line;
-  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.anuncio-otro { display: flex; justify-content: space-between; gap: 10px; padding: 9px 4px 0; margin-top: 9px; border-top: 1px solid var(--borde);
+.anuncio-principal { display: grid; gap: 8px; text-decoration: none; color: var(--texto); }
+.anuncio-principal .anuncio-banner { min-height: 150px; transition: box-shadow .15s; }
+.anuncio-principal:hover .anuncio-banner { box-shadow: 0 0 0 2px var(--acento); }
+.anuncio-principal p { margin: 2px 2px 0; color: var(--texto-2); font-size: 13.5px; line-height: 1.55; white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.anuncio-principal p:empty { display: none; }
+.anuncio-principal > .dato-etiqueta { margin: 0 2px; justify-self: start; }
+.anuncio-otro { display: flex; align-items: center; gap: 10px; padding: 9px 4px 0; margin-top: 9px; border-top: 1px solid var(--borde);
   color: var(--texto); text-decoration: none; font-size: 13.5px; }
-.anuncio-otro:hover span:first-child { color: var(--acento-texto); }
+.anuncio-otro-tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anuncio-otro:hover .anuncio-otro-tit { color: var(--acento-texto); }
 /* actividad reciente */
 .reciente-try { padding: 12px 14px; border-radius: 10px; margin-bottom: 6px;
   border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 12%, var(--superficie-2)); }
@@ -1027,7 +1029,16 @@ body.ordenando .barra-superior::after { width: 100%; }
 .anuncio header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
   border-bottom: 1px solid var(--borde); padding-bottom: 10px; margin-bottom: 12px; }
 .anuncio h2 { margin: 0; font-size: 19px; }
-.anuncio-cuerpo { white-space: pre-line; line-height: 1.6; color: var(--texto); }
+.anuncio-cuerpo { line-height: 1.6; color: var(--texto); overflow-wrap: anywhere; }
+.anuncio-cuerpo > :first-child { margin-top: 0; } .anuncio-cuerpo > :last-child { margin-bottom: 0; }
+.anuncio-cuerpo p { margin: 0 0 .7em; }
+.anuncio-cuerpo h2 { font-size: 21px; margin: .9em 0 .4em; } .anuncio-cuerpo h3 { font-size: 17px; margin: .8em 0 .35em; }
+.anuncio-cuerpo blockquote { margin: .6em 0; padding: 8px 14px; border-left: 3px solid var(--acento); background: var(--superficie-2); border-radius: 0 8px 8px 0; color: var(--texto-2); }
+.anuncio-cuerpo ul, .anuncio-cuerpo ol { margin: .4em 0 .7em; padding-left: 1.5em; }
+.anuncio-cuerpo hr { border: 0; border-top: 1px solid var(--borde-fuerte); margin: 1em 0; }
+.anuncio-cuerpo a { color: var(--acento-texto); }
+.anuncio-cuerpo img, .anuncio-cuerpo table { max-width: 100%; } .anuncio-cuerpo img { height: auto; border-radius: 8px; }
+.anuncio-cuerpo td, .anuncio-cuerpo th { border: 1px solid var(--borde); padding: 4px 8px; }
 
 /* Perfil: modelo del escalafón dentro de la cabecera */
 /* Perfil */
@@ -1069,7 +1080,7 @@ body.ordenando .barra-superior::after { width: 100%; }
 }
 /* Configuración de la cuenta */
 .modal.modal-config { max-width: 560px; }
-/* anuncios: banner (fondo de color por ahora; después fotos), vista ampliada y creador de Comandancia */
+/* anuncios: banner (foto o fondo de color), vista ampliada y creador de Comandancia */
 .modal.modal-anuncio { max-width: 760px; }
 .modal-anuncio #modal-cuerpo { max-height: calc(100vh - 140px); overflow-y: auto; }
 .anuncio-banner { position: relative; overflow: hidden; border-radius: 12px; padding: 20px 22px; min-height: 128px;
@@ -1084,6 +1095,9 @@ body.ordenando .barra-superior::after { width: 100%; }
 .anuncio-banner-titulo { font-family: var(--fuente-titulo); font-weight: 400; font-size: 20px; letter-spacing: .03em; text-transform: uppercase;
   line-height: 1.2; text-shadow: 0 2px 8px rgba(0,0,0,.35); overflow-wrap: anywhere; }
 .anuncio-banner-bajada { font-size: 13.5px; line-height: 1.45; color: rgba(255,255,255,.9); text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.anuncio-banner.con-foto::before { background: linear-gradient(90deg, rgba(6,8,14,.82) 0%, rgba(6,8,14,.5) 45%, rgba(6,8,14,.08) 100%); }
+.anuncio-banner.con-foto::after { background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, transparent 35%, rgba(0,0,0,.55) 100%); }
+.anuncio-banner.con-foto .anuncio-banner-marca { display: none; }
 .anuncio-banner.grande { min-height: 220px; padding: 26px 28px; }
 .anuncio-banner.grande .anuncio-banner-titulo { font-size: 28px; }
 .anuncio-banner.grande .anuncio-banner-marca { font-size: 190px; top: -30px; }
@@ -1111,6 +1125,28 @@ body.ordenando .barra-superior::after { width: 100%; }
 .anc-fondos { display: flex; flex-wrap: wrap; gap: 8px; }
 .anc-fondos button { width: 44px; height: 30px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; }
 .anc-fondos button.activo { border-color: #fff; box-shadow: 0 0 0 2px var(--acento); }
+#anc-foto-propia { display: contents; }
+.anc-fondos .anc-mas { background: var(--superficie-2); border: 2px dashed var(--borde-fuerte); color: var(--texto-2); font-size: 20px; line-height: 1; }
+.anc-fondos .anc-mas:hover { border-color: var(--acento); color: var(--acento-texto); }
+.editor-rico { border: 1px solid var(--borde-fuerte); border-radius: 10px; background: var(--superficie); overflow: hidden; }
+.editor-rico:focus-within { border-color: var(--acento); }
+.er-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px; border-bottom: 1px solid var(--borde); background: var(--superficie-2); }
+.er-barra button, .er-color { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--texto-2); font-size: 14px; cursor: pointer; position: relative; }
+.er-barra button:hover:not(:disabled), .er-color:hover { background: var(--superficie); color: var(--texto); }
+.er-barra button.activo { background: var(--acento-suave); color: var(--acento-texto); }
+.er-barra button:disabled, .er-barra select:disabled { opacity: .4; cursor: default; }
+.er-barra svg { width: 17px; height: 17px; }
+.er-barra select { height: 30px; padding: 0 6px; border-radius: 6px; font-size: 13px; width: auto; }
+.er-color span { font-weight: 800; border-bottom: 3px solid #ef4444; line-height: 1.1; }
+.er-color.resaltar span { background: #facc15; color: #111; border: 0; padding: 0 3px; border-radius: 3px; }
+.er-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.er-sep { width: 1px; height: 20px; background: var(--borde-fuerte); margin: 0 4px; }
+.er-barra .er-html { margin-left: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.er-area { min-height: 220px; max-height: 520px; overflow-y: auto; padding: 12px 14px; outline: none; }
+.er-area:empty::before { content: 'Escribí el anuncio. Usá la barra de arriba para darle formato.'; color: var(--texto-3); pointer-events: none; }
+.er-codigo { display: block; width: 100%; min-height: 260px; border: 0; border-radius: 0; padding: 12px 14px; resize: vertical; background: var(--superficie); color: var(--texto); }
+.er-codigo[hidden], .er-area[hidden] { display: none; }
 .anc-item { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-top: 1px solid var(--borde); }
 .anc-item:first-child { border-top: 0; }
 .anc-item.activo { background: var(--acento-suave); border-radius: 8px; }

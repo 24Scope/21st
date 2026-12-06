@@ -164,9 +164,20 @@ function crearApiSupabase() {
       if (tipo) q = q.eq('tipo', tipo).order('fecha', { ascending: false });
       return ok(await q.order('creado_en', { ascending: false }).limit(limite));
     },
-    // ---- Anuncios (los fijados primero, después los más nuevos)
+    // ---- Anuncios (el último publicado primero)
     async listarAnuncios(limite = 100) {
-      return ok(await sb.from('anuncios').select('*').order('fijado', { ascending: false }).order('creado_en', { ascending: false }).limit(limite));
+      return ok(await sb.from('anuncios').select('*').order('creado_en', { ascending: false }).limit(limite));
+    },
+    // Foto del banner: va al bucket público "anuncios" (solo Comandancia sube o borra)
+    async subirFotoAnuncio(blob) {
+      const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+      const ruta = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+      ok(await sb.storage.from('anuncios').upload(ruta, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false }));
+      return sb.storage.from('anuncios').getPublicUrl(ruta).data.publicUrl;
+    },
+    async borrarFotoAnuncio(url) {
+      const ruta = String(url || '').split('/object/public/anuncios/')[1];
+      if (ruta) ok(await sb.storage.from('anuncios').remove([ruta]));
     },
     // Comandancia: crear o editar (la base pone autor y fechas) y borrar
     async guardarAnuncio(a) {
@@ -458,12 +469,17 @@ function crearApiDemo() {
     async listarAnuncios() {
       const db = leer();
       if (!db.anuncios) {
-        db.anuncios = [{ id: id(db), fijado: true, autor_nombre: 'Comandancia 21st', creado_en: new Date().toISOString(),
+        db.anuncios = [{ id: id(db), autor_nombre: 'Comandancia 21st', creado_en: new Date().toISOString(),
           titulo: '¡Bienvenidos al Panel de control 21st!',
           cuerpo: 'Este es el panel de gestión de la legión (anuncio de prueba de la demo).\n\n• Inicio: anuncios, próximas actividades y últimas actividades registradas.\n• Registrar actividad: se suma sola a las planillas.' }];
         escribir(db);
       }
-      return db.anuncios.slice().sort((a, b) => b.fijado - a.fijado || b.creado_en.localeCompare(a.creado_en));
+      return db.anuncios.slice().sort((a, b) => b.creado_en.localeCompare(a.creado_en));
+    },
+    async subirFotoAnuncio(blob) {
+      return await new Promise((r, x) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = x; fr.readAsDataURL(blob); });
+    },
+    async borrarFotoAnuncio() {
     },
     async guardarAnuncio(a) {
       const db = leer(); const u = usuarioActual(db); if (!u || u.rango < 6) throw new Error('No tenés permiso para hacer esto.');

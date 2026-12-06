@@ -58,10 +58,11 @@ async function vistaInicio(cont) {
   const metaAnuncio = a => `${esc(a.autor_nombre || '')}${a.autor_nombre ? ' · ' : ''}${new Date(a.creado_en).toLocaleDateString('es-AR')}`;
   const htmlAnuncios = principal ? `
     <a class="anuncio-principal" href="#/anuncios" data-anuncio="${principal.id}">
-      <div class="anuncio-principal-cab"><strong>${principal.fijado ? '📌 ' : ''}${esc(principal.titulo)}</strong><span class="dato-etiqueta">${metaAnuncio(principal)}</span></div>
-      <p>${esc(principal.cuerpo)}</p>
+      ${bannerAnuncio(principal)}
+      <p>${esc(textoPlanoAnuncio(principal.cuerpo))}</p>
+      <span class="dato-etiqueta">${metaAnuncio(principal)}</span>
     </a>
-    ${otros.map(a => `<a class="anuncio-otro" href="#/anuncios" data-anuncio="${a.id}"><span>${a.fijado ? '📌 ' : ''}${esc(a.titulo)}</span><span class="dato-etiqueta">${metaAnuncio(a)}</span></a>`).join('')}`
+    ${otros.map(a => `<a class="anuncio-otro" href="#/anuncios" data-anuncio="${a.id}"><span class="anc-muestra" style="background:${fondoAnuncio(a)}"></span><span class="anuncio-otro-tit">${esc(a.titulo)}</span><span class="dato-etiqueta">${metaAnuncio(a)}</span></a>`).join('')}`
     : '<div class="vacio-chico">No hay anuncios.</div>';
 
   // ---------- Última Try BU: tarjeta propia, con quiénes la hicieron y cómo salió
@@ -160,7 +161,7 @@ async function vistaInicio(cont) {
 }
 
 /* ============================================================ ANUNCIOS (solo se entra desde el Inicio)
-   Cada anuncio tiene un banner. Por ahora es un fondo de color (FONDOS_ANUNCIO); más adelante se reemplaza por fotos. */
+   Cada anuncio tiene un banner: una foto subida por Comandancia (con un velo oscuro para que se lea el título) o un fondo de color. */
 const FONDOS_ANUNCIO = {
   carmesi:  { nombre: 'Carmesí',  fondo: 'linear-gradient(135deg, #4a0f1f 0%, #8f2a45 55%, #c2577a 100%)' },
   azul:     { nombre: 'Azul',     fondo: 'linear-gradient(135deg, #0b1a45 0%, #1e40af 55%, #3b82f6 100%)' },
@@ -172,14 +173,55 @@ const FONDOS_ANUNCIO = {
   grafito:  { nombre: 'Grafito',  fondo: 'linear-gradient(135deg, #0f1117 0%, #2b3040 55%, #545b70 100%)' },
 };
 const ANUNCIOS_VISTOS = new Map();   // id -> anuncio, para abrirlo de cerca desde el Inicio o la lista
-const fondoAnuncio = a => (FONDOS_ANUNCIO[a.fondo] || FONDOS_ANUNCIO.carmesi).fondo;
+// Solo direcciones de imagen sin caracteres raros (van dentro de un style)
+const fotoAnuncio = a => typeof a.foto === 'string' && /^(https:\/\/|blob:|data:image\/)[^'"()\s<>\\]+$/.test(a.foto) ? a.foto : '';
+const fondoAnuncio = a => { const u = fotoAnuncio(a); return u ? `url('${u}') center / cover no-repeat` : (FONDOS_ANUNCIO[a.fondo] || FONDOS_ANUNCIO.carmesi).fondo; };
+
+/* Texto del anuncio: HTML con formato (del editor). Se limpia siempre antes de mostrarlo:
+   solo etiquetas de texto, enlaces http(s), imágenes https y algunas propiedades de CSS (nada de scripts ni posiciones). */
+const ETIQUETAS_ANUNCIO = new Set('P BR DIV SPAN B STRONG I EM U S STRIKE DEL H2 H3 H4 UL OL LI BLOCKQUOTE A HR IMG FONT SUB SUP CODE PRE SMALL MARK CENTER TABLE THEAD TBODY TR TD TH'.split(' '));
+const ETIQUETAS_FUERA = new Set('SCRIPT STYLE IFRAME OBJECT EMBED LINK META TITLE HEAD SVG MATH FORM INPUT BUTTON TEXTAREA SELECT OPTION VIDEO AUDIO CANVAS TEMPLATE NOSCRIPT BASE FRAME FRAMESET'.split(' '));
+const CSS_ANUNCIO = ['color', 'background-color', 'font-size', 'font-weight', 'font-style', 'font-family', 'text-align', 'text-decoration', 'text-transform',
+  'line-height', 'letter-spacing', 'text-shadow', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'padding-top',
+  'padding-bottom', 'padding-left', 'padding-right', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-radius',
+  'width', 'max-width', 'vertical-align', 'opacity'];
+function limpiarHtmlAnuncio(html) {
+  const doc = new DOMParser().parseFromString(`<body>${String(html || '')}</body>`, 'text/html');
+  const limpiar = nodo => {
+    for (const n of [...nodo.childNodes]) {
+      if (n.nodeType === 3) continue;
+      if (n.nodeType !== 1 || ETIQUETAS_FUERA.has(n.tagName)) { n.remove(); continue; }
+      limpiar(n);
+      const t = n.tagName;
+      if (!ETIQUETAS_ANUNCIO.has(t)) { n.replaceWith(...n.childNodes); continue; }
+      const estilo = CSS_ANUNCIO.map(p => [p, n.style.getPropertyValue(p)]).filter(([, v]) => v && v !== 'initial' && !/url\(|expression|javascript:|@import|\\/i.test(v));
+      const href = n.getAttribute('href') || '', src = n.getAttribute('src') || '', alt = n.getAttribute('alt') || '';
+      const color = t === 'FONT' ? n.getAttribute('color') || '' : '';
+      [...n.attributes].forEach(at => n.removeAttribute(at.name));
+      if (estilo.length) n.setAttribute('style', estilo.map(([p, v]) => `${p}: ${v}`).join('; '));
+      if (/^#?[a-z0-9]{3,20}$/i.test(color)) n.style.color = color;
+      if (t === 'A' && /^https?:\/\/\S+$/i.test(href)) { n.setAttribute('href', href); n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+      if (t === 'IMG') { if (!/^https:\/\/\S+$/i.test(src)) { n.remove(); continue; } n.setAttribute('src', src); n.setAttribute('alt', alt); n.setAttribute('loading', 'lazy'); }
+    }
+  };
+  limpiar(doc.body);
+  return doc.body.innerHTML.trim();
+}
+// Los anuncios viejos son texto plano: se reconocen porque no tienen etiquetas
+const RE_HTML_ANUNCIO = /<(p|br|div|h[1-6]|ul|ol|li|b|strong|i|em|u|s|span|blockquote|a|hr|img|font|table)\b[^>]*>/i;
+const cuerpoAnuncioHtml = c => RE_HTML_ANUNCIO.test(c || '') ? limpiarHtmlAnuncio(c) : textoForo(c || '').replace(/\r?\n/g, '<br>');
+function textoPlanoAnuncio(c) {
+  if (!RE_HTML_ANUNCIO.test(c || '')) return c || '';
+  const b = new DOMParser().parseFromString(String(c).replace(/<br\s*\/?>|<\/(p|div|h\d|li|blockquote|tr)>/gi, m => m + '\n'), 'text/html').body;
+  return b.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 const fechaAnuncio = a => new Date(a.creado_en || Date.now()).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
-// Banner: fondo + etiqueta + título + bajada (grande = el de la vista ampliada)
+// Banner: foto o fondo + etiqueta + título + subtítulo (grande = el de la vista ampliada)
 const bannerAnuncio = (a, grande = false) => `
-  <div class="anuncio-banner${grande ? ' grande' : ''}" style="background:${fondoAnuncio(a)}">
+  <div class="anuncio-banner${grande ? ' grande' : ''}${fotoAnuncio(a) ? ' con-foto' : ''}" style="background:${fondoAnuncio(a)}">
     <span class="anuncio-banner-marca" aria-hidden="true">21</span>
     ${a.etiqueta ? `<span class="anuncio-banner-etiqueta">${esc(a.etiqueta)}</span>` : ''}
-    <strong class="anuncio-banner-titulo">${a.fijado ? '📌 ' : ''}${esc(a.titulo || 'Título del anuncio')}</strong>
+    <strong class="anuncio-banner-titulo">${esc(a.titulo || 'Título del anuncio')}</strong>
     ${a.bajada ? `<span class="anuncio-banner-bajada">${esc(a.bajada)}</span>` : ''}
   </div>`;
 /* Firma: Comandancia 21st (con el escudo) o la persona que lo publicó (con su retrato, nombre y rango) */
@@ -201,7 +243,7 @@ async function abrirAnuncio(a) {
   abrirModal(a.titulo, `
     ${bannerAnuncio(a, true)}
     <div class="anuncio-ampliado-meta">${firmaAnuncio(a, df)}<span>${fechaAnuncio(a)}${a.editado_en ? ' · editado' : ''}</span></div>
-    <div class="anuncio-cuerpo">${textoForo(a.cuerpo || '')}</div>`);
+    <div class="anuncio-cuerpo">${cuerpoAnuncioHtml(a.cuerpo)}</div>`);
   $('#modal-fondo .modal').classList.add('modal-anuncio');
 }
 document.addEventListener('click', ev => {
