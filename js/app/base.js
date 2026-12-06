@@ -302,6 +302,7 @@ async function entrarApp(perfil) {
     } catch {}
   }
   iniciarReloj();
+  iniciarNotificaciones();
   pintarMenu();
   navegar();
   actualizarPendientes();

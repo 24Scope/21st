@@ -302,6 +302,7 @@ function crearApiSupabase() {
     },
     async cambiarEstadoCuenta(perfilId, estado) { ok(await sb.from('perfiles').update({ estado }).eq('id', perfilId)); },
     async suspenderCuenta(perfilId, suspender) { ok(await sb.rpc('suspender_cuenta', { p_perfil: perfilId, p_suspender: !!suspender })); },
+    async marcarNotificacionesVistas() { return ok(await sb.rpc('marcar_notificaciones_vistas')); },
     async completarDatosCuenta(d) {
       return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi, p_steam: d.steam }));
     },
@@ -351,7 +352,7 @@ function crearApiDemo() {
   const perfil = u => u && ({ id: u.id, nombre: u.nombre, email: u.email, rango: u.rango, rango_manual: !!u.rango_manual || u.rango >= 8, creado_en: u.creado_en, miembro_id: u.miembro_id || null,
     estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null, decl_steam: u.decl_steam || null,
     discord_id: u.discord_id || null, discord_usuario: u.discord_usuario || null, discord_nombre: u.discord_nombre || null, discord_avatar: u.discord_avatar || null,
-    suspendida: !!u.suspendida, suspendida_en: u.suspendida_en || null });
+    suspendida: !!u.suspendida, suspendida_en: u.suspendida_en || null, notif_vistas_en: u.notif_vistas_en || u.creado_en || null });
   // La sesión de una cuenta suspendida no entra al panel (igual que en la base)
   const perfilSesion = u => { const p = perfil(u); if (p && p.suspendida && p.rango < 8) p.estado = 'suspendida'; return p; };
   const anotarNombre = (db, antes, d, tropa) => {
@@ -641,6 +642,10 @@ function crearApiDemo() {
       if (!esDeLegion(m)) throw new Error('Solo se aprueban cuentas de élites o de Sargento para arriba.');
       Object.assign(u, { estado: 'aprobada', miembro_id: m.id, rango: rangoWebDe(m.grado, m.elite) }); escribir(db);
       return perfil(u);
+    },
+    async marcarNotificacionesVistas() {
+      const db = leer(), u = usuarioActual(db); if (!u) return null;
+      u.notif_vistas_en = new Date().toISOString(); escribir(db); return u.notif_vistas_en;
     },
     async suspenderCuenta(uid, suspender) {
       const db = leer(), u = db.usuarios.find(x => x.id === uid); if (!u) throw new Error('La cuenta no existe.');

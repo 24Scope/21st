@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=124">
+  <link rel="stylesheet" href="css/styles.css?v=125">
 </head>
 <body>
   <!-- ====================== PANTALLA DE ACCESO ====================== -->
@@ -132,6 +132,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 9l1.5-3L6 9M3 15l1.5 3L6 15"/></svg>
           <span>Ordenar</span></button>
         <span class="chip demo" data-demo hidden>Modo demo</span>
+        <div class="notif" id="notif">
+          <button class="btn-notif" id="btn-notif" type="button" aria-label="Notificaciones" aria-expanded="false" title="Notificaciones">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="notif-n" id="notif-n" hidden></span></button>
+          <div class="notif-panel" id="notif-panel" hidden></div>
+        </div>
         <span class="chip reloj" id="reloj-arg" title="Hora de Argentina (la del servidor)"></span>
       </header>
       <div id="contenido" class="contenido"></div>
@@ -147,31 +153,32 @@
   <div id="avisos" class="avisos"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="js/config.js?v=124"></script>
-  <script src="js/api.js?v=124"></script>
-  <script src="js/app/base.js?v=124"></script>
-  <script src="js/app/tablas.js?v=124"></script>
-  <script src="js/app/inicio.js?v=124"></script>
-  <script src="js/app/planillas.js?v=124"></script>
-  <script src="js/app/bu_info.js?v=124"></script>
-  <script src="js/app/miembros.js?v=124"></script>
-  <script src="js/app/calendario.js?v=124"></script>
-  <script src="js/app/reglamento.js?v=124"></script>
-  <script src="js/app/actividad.js?v=124"></script>
-  <script src="js/app/perfil.js?v=124"></script>
-  <script src="js/app/foro.js?v=124"></script>
-  <script src="js/app/inactividad.js?v=124"></script>
-  <script src="js/app/anuncios_cmd.js?v=124"></script>
-  <script src="js/app/escalafon.js?v=124"></script>
-  <script src="js/app/revision.js?v=124"></script>
-  <script src="js/app/nombres.js?v=124"></script>
-  <script src="js/app/ascensos.js?v=124"></script>
-  <script src="js/app/ascensos_bu.js?v=124"></script>
-  <script src="js/app/ascensos_detalle.js?v=124"></script>
-  <script src="js/app/usuarios.js?v=124"></script>
-  <script src="js/app/orden.js?v=124"></script>
-  <script src="js/app/retrato.js?v=124"></script>
-  <script src="js/app/debrief.js?v=124"></script>
-  <script src="js/app/arranque.js?v=124"></script>
+  <script src="js/config.js?v=125"></script>
+  <script src="js/api.js?v=125"></script>
+  <script src="js/app/base.js?v=125"></script>
+  <script src="js/app/tablas.js?v=125"></script>
+  <script src="js/app/inicio.js?v=125"></script>
+  <script src="js/app/planillas.js?v=125"></script>
+  <script src="js/app/bu_info.js?v=125"></script>
+  <script src="js/app/miembros.js?v=125"></script>
+  <script src="js/app/calendario.js?v=125"></script>
+  <script src="js/app/reglamento.js?v=125"></script>
+  <script src="js/app/actividad.js?v=125"></script>
+  <script src="js/app/perfil.js?v=125"></script>
+  <script src="js/app/foro.js?v=125"></script>
+  <script src="js/app/inactividad.js?v=125"></script>
+  <script src="js/app/anuncios_cmd.js?v=125"></script>
+  <script src="js/app/escalafon.js?v=125"></script>
+  <script src="js/app/revision.js?v=125"></script>
+  <script src="js/app/nombres.js?v=125"></script>
+  <script src="js/app/ascensos.js?v=125"></script>
+  <script src="js/app/ascensos_bu.js?v=125"></script>
+  <script src="js/app/ascensos_detalle.js?v=125"></script>
+  <script src="js/app/usuarios.js?v=125"></script>
+  <script src="js/app/orden.js?v=125"></script>
+  <script src="js/app/retrato.js?v=125"></script>
+  <script src="js/app/debrief.js?v=125"></script>
+  <script src="js/app/notificaciones.js?v=125"></script>
+  <script src="js/app/arranque.js?v=125"></script>
 </body>
 </html>
