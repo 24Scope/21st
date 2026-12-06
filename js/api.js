@@ -15,7 +15,10 @@ function crearApiSupabase() {
   function traducirError(e) {
     const m = (e && e.message) || String(e);
     if (/Invalid login credentials/i.test(m)) return new Error('Email o contraseña incorrectos.');
-    if (/Email not confirmed/i.test(m)) return new Error('Tenés que confirmar tu email antes de entrar (revisá tu correo).');
+    if (/Email not confirmed/i.test(m)) return Object.assign(new Error('Tenés que verificar tu email antes de entrar.'), { sinVerificar: true });
+    if (/Token has expired or is invalid|otp_expired|invalid.*otp/i.test(m)) return new Error('El código no es correcto o ya venció. Pedí uno nuevo.');
+    if (/For security purposes, you can only request this after (\d+)/i.test(m)) return new Error(`Esperá ${m.match(/after (\d+)/i)[1]} segundos para pedir otro código.`);
+    if (/rate limit/i.test(m)) return new Error('Se mandaron demasiados mails. Probá de nuevo en un rato.');
     if (/User already registered/i.test(m)) return new Error('Ya existe una cuenta con ese email.');
     if (/Password should be at least/i.test(m)) return new Error('La contraseña debe tener al menos 6 caracteres.');
     if (/row-level security/i.test(m)) return new Error('No tenés permiso para hacer esto.');
@@ -39,8 +42,14 @@ function crearApiSupabase() {
   return {
     async registrar(email, pass, nombre) {
       const d = ok(await sb.auth.signUp({ email, password: pass, options: { data: { nombre } } }));
-      return d.session ? perfilDe(d.user) : null; // null = debe confirmar email
+      return d.session ? perfilDe(d.user) : null; // null = debe verificar el email con el código
     },
+    // Verificación del email con el código que llega al crear la cuenta
+    async verificarEmail(email, codigo) {
+      const d = ok(await sb.auth.verifyOtp({ email, token: codigo, type: 'email' }));
+      return perfilDe(d.user);
+    },
+    async reenviarCodigoEmail(email) { ok(await sb.auth.resend({ type: 'signup', email })); },
     async entrar(email, pass) {
       const d = ok(await sb.auth.signInWithPassword({ email, password: pass }));
       return perfilDe(d.user);

@@ -237,16 +237,52 @@ function iniciarAcceso() {
     btn.disabled = true;
     try {
       const perfil = modoAcceso === 'registrar' ? await api.registrar(email, pass, nombre) : await api.entrar(email, pass);
-      if (!perfil) {
-        $('#acceso-info').textContent = 'Cuenta creada. Revisá tu email para confirmarla y después iniciá sesión.';
-        $('#acceso-info').hidden = false;
-      } else {
-        f.reset();
-        await entrarApp(perfil);
-      }
-    } catch (e) { mostrarErrorAcceso(e.message); }
+      if (!perfil) mostrarCodigo(email, 'Cuenta creada. ');
+      else { f.reset(); await entrarApp(perfil); }
+    } catch (e) {
+      if (e.sinVerificar) mostrarCodigo(email, '', true);
+      else mostrarErrorAcceso(e.message);
+    }
     finally { btn.disabled = false; }
   };
+
+  // ---- Verificación del email con código
+  const fc = $('#form-codigo');
+  const msgCodigo = (m, error) => { $('#codigo-error').hidden = !error; $('#codigo-info').hidden = !!error || !m;
+    $(error ? '#codigo-error' : '#codigo-info').textContent = m; };
+  fc.codigo.addEventListener('input', () => { fc.codigo.value = fc.codigo.value.replace(/\D/g, ''); });
+  fc.onsubmit = async ev => {
+    ev.preventDefault();
+    const codigo = fc.codigo.value.trim();
+    if (codigo.length < 6) return msgCodigo('El código tiene al menos 6 números.', true);
+    const btn = $('#btn-codigo'); btn.disabled = true;
+    try {
+      const perfil = await api.verificarEmail(fc.dataset.email, codigo);
+      ocultarCodigo(); $('#form-acceso').reset();
+      aviso('Email verificado.');
+      await entrarApp(perfil);
+    } catch (e) { msgCodigo(e.message, true); }
+    finally { btn.disabled = false; }
+  };
+  $('#codigo-reenviar').onclick = async () => {
+    const b = $('#codigo-reenviar'); b.disabled = true;
+    try { await api.reenviarCodigoEmail(fc.dataset.email); msgCodigo('Te mandamos un código nuevo. Usá el último que te llegó.'); }
+    catch (e) { msgCodigo(e.message, true); }
+    setTimeout(() => { b.disabled = false; }, 30000);
+  };
+  $('#codigo-volver').onclick = ocultarCodigo;
+}
+function mostrarCodigo(email, prefijo = '', sinVerificar = false) {
+  const fc = $('#form-codigo');
+  fc.dataset.email = email; $('#codigo-email').textContent = email; fc.reset();
+  $('#form-acceso').hidden = true; $('.acceso-tarjeta .pestanas').hidden = true; fc.hidden = false;
+  $('#codigo-error').hidden = true;
+  $('#codigo-info').textContent = sinVerificar ? 'Tu email todavía no está verificado. Poné el código que te llegó o pedí uno nuevo.' : prefijo ? prefijo + 'Falta un paso: verificar tu email.' : '';
+  $('#codigo-info').hidden = !$('#codigo-info').textContent;
+  fc.codigo.focus();
+}
+function ocultarCodigo() {
+  $('#form-codigo').hidden = true; $('#form-acceso').hidden = false; $('.acceso-tarjeta .pestanas').hidden = false;
 }
 function mostrarErrorAcceso(m) { $('#acceso-error').textContent = m; $('#acceso-error').hidden = false; }
 
