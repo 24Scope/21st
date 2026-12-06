@@ -81,8 +81,8 @@ async function vistaRegistro(cat, cont) {
   const textoMes = config.periodo ? 'período' : 'mes';
 
   const esBU = cat === 'bu';
-  // Comandancia carga rápido en la Vista de la BU: Act. check, Inactividad, Advertencias y Expulsión
-  const editaRapido = esBU && (miRango() >= 6 || esAdmin());
+  // Oficiales en adelante cargan rápido en la Vista de la BU: Act. check, Inactividad, Advertencias y Expulsión
+  const editaRapido = esBU && (miRango() >= 4 || esAdmin());
   cont.innerHTML = esBU ? `${pestanasBU('planilla')}
     <div class="bu-cabecera">
       <label class="bu-buscar"><span aria-hidden="true">⌕</span><input class="entrada" id="vista-buscar" type="search" placeholder="Buscar por nombre…" autocomplete="off"></label>
