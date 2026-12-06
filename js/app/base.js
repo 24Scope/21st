@@ -225,7 +225,7 @@ function iniciarAcceso() {
     $$('[data-solo="registrar"]').forEach(x => x.hidden = modoAcceso !== 'registrar');
     $('#btn-acceso').textContent = modoAcceso === 'registrar' ? 'Crear cuenta' : 'Entrar';
     $('[name=pass]').autocomplete = modoAcceso === 'registrar' ? 'new-password' : 'current-password';
-    $('#acceso-error').hidden = true; $('#acceso-info').hidden = true;
+    $('#acceso-error').hidden = true; $('#acceso-info').hidden = true; $('#btn-reenviar-confirmacion').hidden = true;
   });
 
   $('#form-acceso').onsubmit = async ev => {
@@ -237,53 +237,25 @@ function iniciarAcceso() {
     btn.disabled = true;
     try {
       const perfil = modoAcceso === 'registrar' ? await api.registrar(email, pass, nombre) : await api.entrar(email, pass);
-      if (!perfil) mostrarCodigo(email, 'Cuenta creada. ');
-      else { f.reset(); await entrarApp(perfil); }
+      if (!perfil) {
+        $('#acceso-info').textContent = `Cuenta creada. Te mandamos un mail a ${email}: tocá el link para confirmarla y entrás directo. Si no lo ves, revisá spam.`;
+        $('#acceso-info').hidden = false; mostrarReenvio(email);
+      } else { f.reset(); await entrarApp(perfil); }
     } catch (e) {
-      if (e.sinVerificar) mostrarCodigo(email, '', true);
-      else mostrarErrorAcceso(e.message);
+      mostrarErrorAcceso(e.message);
+      if (e.sinVerificar) mostrarReenvio(email);
     }
     finally { btn.disabled = false; }
   };
-
-  // ---- Verificación del email con código
-  const fc = $('#form-codigo');
-  const msgCodigo = (m, error) => { $('#codigo-error').hidden = !error; $('#codigo-info').hidden = !!error || !m;
-    $(error ? '#codigo-error' : '#codigo-info').textContent = m; };
-  fc.codigo.addEventListener('input', () => { fc.codigo.value = fc.codigo.value.replace(/\D/g, ''); });
-  fc.onsubmit = async ev => {
-    ev.preventDefault();
-    const codigo = fc.codigo.value.trim();
-    if (codigo.length < 6) return msgCodigo('El código tiene al menos 6 números.', true);
-    const btn = $('#btn-codigo'); btn.disabled = true;
-    try {
-      const perfil = await api.verificarEmail(fc.dataset.email, codigo);
-      ocultarCodigo(); $('#form-acceso').reset();
-      aviso('Email verificado.');
-      await entrarApp(perfil);
-    } catch (e) { msgCodigo(e.message, true); }
-    finally { btn.disabled = false; }
-  };
-  $('#codigo-reenviar').onclick = async () => {
-    const b = $('#codigo-reenviar'); b.disabled = true;
-    try { await api.reenviarCodigoEmail(fc.dataset.email); msgCodigo('Te mandamos un código nuevo. Usá el último que te llegó.'); }
-    catch (e) { msgCodigo(e.message, true); }
+  $('#btn-reenviar-confirmacion').onclick = async ev => {
+    const b = ev.currentTarget; b.disabled = true; $('#acceso-error').hidden = true;
+    try { await api.reenviarConfirmacion(b.dataset.email); $('#acceso-info').textContent = 'Te mandamos el mail de nuevo. Tocá el link del último que te llegó.'; $('#acceso-info').hidden = false; }
+    catch (er) { mostrarErrorAcceso(er.message); }
     setTimeout(() => { b.disabled = false; }, 30000);
   };
-  $('#codigo-volver').onclick = ocultarCodigo;
 }
-function mostrarCodigo(email, prefijo = '', sinVerificar = false) {
-  const fc = $('#form-codigo');
-  fc.dataset.email = email; $('#codigo-email').textContent = email; fc.reset();
-  $('#form-acceso').hidden = true; $('.acceso-tarjeta .pestanas').hidden = true; fc.hidden = false;
-  $('#codigo-error').hidden = true;
-  $('#codigo-info').textContent = sinVerificar ? 'Tu email todavía no está verificado. Poné el código que te llegó o pedí uno nuevo.' : prefijo ? prefijo + 'Falta un paso: verificar tu email.' : '';
-  $('#codigo-info').hidden = !$('#codigo-info').textContent;
-  fc.codigo.focus();
-}
-function ocultarCodigo() {
-  $('#form-codigo').hidden = true; $('#form-acceso').hidden = false; $('.acceso-tarjeta .pestanas').hidden = false;
-}
+function mostrarReenvio(email) { const b = $('#btn-reenviar-confirmacion'); b.dataset.email = email; b.hidden = false; }
+
 function mostrarErrorAcceso(m) { $('#acceso-error').textContent = m; $('#acceso-error').hidden = false; }
 
 /* ------------------------------------------------------------ app */

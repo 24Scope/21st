@@ -15,9 +15,8 @@ function crearApiSupabase() {
   function traducirError(e) {
     const m = (e && e.message) || String(e);
     if (/Invalid login credentials/i.test(m)) return new Error('Email o contraseña incorrectos.');
-    if (/Email not confirmed/i.test(m)) return Object.assign(new Error('Tenés que verificar tu email antes de entrar.'), { sinVerificar: true });
-    if (/Token has expired or is invalid|otp_expired|invalid.*otp/i.test(m)) return new Error('El código no es correcto o ya venció. Pedí uno nuevo.');
-    if (/For security purposes, you can only request this after (\d+)/i.test(m)) return new Error(`Esperá ${m.match(/after (\d+)/i)[1]} segundos para pedir otro código.`);
+    if (/Email not confirmed/i.test(m)) return Object.assign(new Error('Tenés que confirmar tu email antes de entrar: tocá el link del mail que te mandamos.'), { sinVerificar: true });
+    if (/For security purposes, you can only request this after (\d+)/i.test(m)) return new Error(`Esperá ${m.match(/after (\d+)/i)[1]} segundos para pedir otro mail.`);
     if (/rate limit/i.test(m)) return new Error('Se mandaron demasiados mails. Probá de nuevo en un rato.');
     if (/User already registered/i.test(m)) return new Error('Ya existe una cuenta con ese email.');
     if (/Password should be at least/i.test(m)) return new Error('La contraseña debe tener al menos 6 caracteres.');
@@ -27,6 +26,9 @@ function crearApiSupabase() {
     if (/perfiles_miembro_unico/i.test(m)) return new Error('Ese miembro ya está vinculado a otra cuenta.');
     return new Error(m);
   }
+
+  // El link del mail de confirmación vuelve a la página del panel
+  const urlPanel = () => location.origin + location.pathname;
 
   async function perfilDe(user) {
     if (!user) return null;
@@ -41,15 +43,10 @@ function crearApiSupabase() {
 
   return {
     async registrar(email, pass, nombre) {
-      const d = ok(await sb.auth.signUp({ email, password: pass, options: { data: { nombre } } }));
-      return d.session ? perfilDe(d.user) : null; // null = debe verificar el email con el código
+      const d = ok(await sb.auth.signUp({ email, password: pass, options: { data: { nombre }, emailRedirectTo: urlPanel() } }));
+      return d.session ? perfilDe(d.user) : null; // null = tiene que confirmar el email con el link del mail
     },
-    // Verificación del email con el código que llega al crear la cuenta
-    async verificarEmail(email, codigo) {
-      const d = ok(await sb.auth.verifyOtp({ email, token: codigo, type: 'email' }));
-      return perfilDe(d.user);
-    },
-    async reenviarCodigoEmail(email) { ok(await sb.auth.resend({ type: 'signup', email })); },
+    async reenviarConfirmacion(email) { ok(await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: urlPanel() } })); },
     async entrar(email, pass) {
       const d = ok(await sb.auth.signInWithPassword({ email, password: pass }));
       return perfilDe(d.user);
