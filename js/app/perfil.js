@@ -12,7 +12,7 @@ const TOTALES_PERFIL = [
   { titulo: 'Miniroles', color: '#facc15', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
   { titulo: 'Trys', color: '#94a3b8', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
   { titulo: 'Capacitaciones', color: '#38bdf8', cols: { elites: ['n_cap'], bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] } },
-  { titulo: 'Actividad BU', color: '#7c3aed', calc: { bu: 'total' } },
+  { titulo: 'Blackout Unit', color: '#7c3aed', calc: { bu: 'total' } },
 ];
 // "2 años y 3 meses" desde el ingreso
 function antiguedad(desde) {
@@ -34,7 +34,7 @@ function abrirConfigPerfil(m) {
       <button type="button" role="tab" data-pest="seguridad">Seguridad</button>
     </div>
     <section class="config-panel" data-panel="modelo">
-      <p class="config-ayuda">Elegí el retrato que se ve en el Escalafón militar, en tu perfil y en el menú.</p>
+      <p class="config-ayuda">Elegí el retrato que se ve en el Escalafón, en tu perfil y en el menú.</p>
       <div class="modelo-opciones" id="modelo-opciones" data-listo="1"></div>
     </section>
     <section class="config-panel" data-panel="cuenta" hidden>

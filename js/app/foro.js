@@ -63,7 +63,7 @@ async function vistaForo(cont) {
     const panel = $('#foro-tema');
     const t = temas.find(x => x.id === id);
     if (!t) {
-      panel.innerHTML = `<div class="vacio">${temas.length ? 'Elegí un tema de la lista para leerlo y comentar.' : 'Acá vas a ver los temas y sus comentarios.'}</div>`;
+      panel.innerHTML = `<div class="vacio">${temas.length ? 'Elegí un tema de la lista para leerlo.' : 'Acá vas a ver los temas y sus comentarios.'}</div>`;
       return;
     }
     panel.innerHTML = '<div class="vacio">Cargando…</div>';
@@ -102,14 +102,14 @@ async function vistaForo(cont) {
             <div class="foro-texto" id="com-${c.id}">${textoForo(c.texto)}</div>
           </div>
         </article>`).join('') : '<div class="tenue" style="padding:6px 0 4px">Sin comentarios todavía.</div>'}</div>
-      <form class="foro-responder" id="foro-responder">
+      ${esAdmin() ? `<form class="foro-responder" id="foro-responder">
         <textarea name="texto" maxlength="5000" placeholder="Escribí un comentario…" required></textarea>
         <div class="foro-responder-pie"><span class="tenue">Comentás como ${esc(autor(estado.perfil.id))}</span><button class="btn primario">Comentar</button></div>
-      </form>`;
+      </form>` : '<p class="tenue" style="margin:10px 0 0">Solo el Administrador Web responde los reportes.</p>'}`;
 
     const f = $('#foro-responder');
-    f.texto.onkeydown = ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); f.requestSubmit(); } };
-    f.onsubmit = async ev => {
+    if (f) f.texto.onkeydown = ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); f.requestSubmit(); } };
+    if (f) f.onsubmit = async ev => {
       ev.preventDefault();
       const texto = f.texto.value.trim(); if (!texto) return;
       const btn = $('button', f); btn.disabled = true;
