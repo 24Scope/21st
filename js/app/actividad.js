@@ -70,7 +70,7 @@ async function vistaActividad(cont) {
             <select name="especializacion"><option value="">— Elegir —</option>${Object.entries(ESPECIALIZACIONES_TRY).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
         </div>
         <div class="campo" id="campo-staff" hidden><span>Staff <small class="tenue">(obligatorio, salvo que marques HCEU)</small></span>
-          <div class="staff-fila"><input name="staff" class="entrada" maxlength="120" placeholder="Nombre del staff, ej: Flex" autocomplete="off" aria-label="Staff">
+          <div class="staff-fila"><input name="staff" class="entrada" maxlength="120" placeholder="Nombre del staff" autocomplete="off" aria-label="Staff">
             <label class="interruptor chico staff-hceu"><input type="checkbox" name="hceu"> Con HCEU</label></div></div>
         <div id="campos-informe" hidden>
           <div class="fila-campos tres">
@@ -185,7 +185,11 @@ async function vistaActividad(cont) {
     }
 
     /* Informes de las trys: la web los arma y los copia; recién ahí se habilita el link de cada uno */
-    const CANAL_INFORMES = 'https://discord.com/channels/656914030073610282/657356592894705695';
+    // Canal de Discord donde va cada informe
+    const CANAL_TRYS = 'https://discord.com/channels/656914030073610282/657356592894705695';
+    const CANAL_ENTRENAMIENTOS = 'https://discord.com/channels/656914030073610282/742479225289834626';
+    const CANAL_ROL_PJ = 'https://discord.com/channels/656914030073610282/1055647922219401256';
+    const canalInformes = () => f.tipo.value === 'rol_pj' ? CANAL_ROL_PJ : esEntren() ? CANAL_ENTRENAMIENTOS : CANAL_TRYS;
     const estadoInf = new Map();        // uid → { informe: el último que se copió, link }
     const inf = uid => { if (!estadoInf.has(uid)) estadoInf.set(uid, { informe: '', link: '', obs: '' }); return estadoInf.get(uid); };
     const itemsInforme = () => { const p = individual() ? todosTry() : []; return p.length ? p : [{ uid: 'u' }]; };
@@ -252,12 +256,12 @@ async function vistaActividad(cont) {
           ${individual() ? `<input data-obs maxlength="500" class="entrada" placeholder="Observación o aclaración (opcional)" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}">` : ''}
           <input type="url" data-link required class="mono" aria-label="Link del informe en Discord" value="${esc(inf(x.uid).link)}">
           <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button>
-          <a class="btn primario" data-canal href="${CANAL_INFORMES}" target="_blank" rel="noopener" hidden>Ir al canal de Discord</a></div>`).join('');
+          <a class="btn primario" data-canal href="${canalInformes()}" target="_blank" rel="noopener" hidden>Ir al canal de Discord</a></div>`).join('');
       }
       const listos = items.map(x => t && informeAlDia(x));
       items.forEach((x, i) => {
         const r = $(`[data-uid="${x.uid}"]`, c), b = $('[data-generar]', r), l = $('[data-link]', r), q = $('.link-quien', r);
-        $('[data-canal]', r).hidden = !listos[i];
+        const canal = $('[data-canal]', r); canal.hidden = !listos[i]; canal.href = canalInformes();
         q.hidden = items.length < 2; q.textContent = items.length < 2 ? '' : `${x.grado || ''} ${x.nombre}`.trim();
         b.disabled = !!falta; b.textContent = listos[i] ? 'Copiar de nuevo' : 'Generar informe'; b.classList.toggle('primario', !falta && !listos[i]);
         l.readOnly = t && !listos[i]; l.classList.toggle('bloqueado', l.readOnly);
@@ -462,6 +466,8 @@ async function vistaActividad(cont) {
       } catch (e) { fallo(e); }
       finally { const b = $('#btn-enviar-act'); if (b) b.disabled = false; }
     };
+    // Por defecto queda elegido Entrenamiento 21st (si la persona lo puede registrar)
+    $('#tipos-act [data-tipo="ent_21"]')?.click();
   }
 
   /* ---------- mis últimas actividades: quien la cargó la puede anular durante los primeros minutos; los comandantes, siempre */
