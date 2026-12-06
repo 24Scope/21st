@@ -38,15 +38,15 @@ function abrirConfigPerfil(m) {
       <div class="modelo-opciones" id="modelo-opciones" data-listo="1"></div>
     </section>
     <section class="config-panel" data-panel="cuenta" hidden>
-      ${fila('Mail', `${esc(mail)} <span class="etiqueta ok">Verificado</span>`)}
+      ${p.discord_id ? fila('Discord', chipDiscord(p)) : fila('Mail', esc(mail))}
       ${fila('Usuario', esc(p.nombre || ''))}
       ${fila('Rango en la web', esc(nombreRango(p.rango)))}
       ${fila('Miembro vinculado', `${esc(m.grado)} ${esc(m.nombre)}`)}
       ${p.creado_en ? fila('Cuenta creada', new Date(p.creado_en).toLocaleDateString('es-AR')) : ''}
-      <p class="config-ayuda">Para cambiar el mail o el miembro vinculado, pedíselo a un administrador.</p>
+      <p class="config-ayuda">Para cambiar el Discord o el miembro vinculado, pedíselo a un administrador.</p>
     </section>
     <section class="config-panel" data-panel="seguridad" hidden>
-      <div class="config-bloque">
+      <div class="config-bloque" ${mail ? '' : 'hidden'}>
         <h4>Cambiar contraseña</h4>
         <p class="config-ayuda">Para confirmar que sos vos, te mandamos un código a <strong>${esc(mail)}</strong>.</p>
         <button type="button" class="btn primario" id="btn-enviar-codigo">Enviar código al mail</button>
@@ -88,7 +88,7 @@ function abrirConfigPerfil(m) {
       finally { b.disabled = false; }
     };
     $('#btn-salir-todos', c).onclick = async () => {
-      if (!await confirmar('Cerrar sesión en todos lados', 'Se va a cerrar tu sesión en todos los dispositivos, incluido este. Después tenés que volver a entrar con tu mail y contraseña.', 'Cerrar sesión')) return;
+      if (!await confirmar('Cerrar sesión en todos lados', 'Se va a cerrar tu sesión en todos los dispositivos, incluido este. Después tenés que volver a entrar con Discord.', 'Cerrar sesión')) return;
       try { await api.salirDeTodos(); } catch {}
       estado.perfil = null; location.hash = ''; mostrarAcceso();
     };

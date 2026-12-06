@@ -1,4 +1,5 @@
 /* Panel de control 21st — Usuarios y rangos */
+const cuentaTxt = p => p.discord_usuario ? '@' + p.discord_usuario : p.email || 'sin Discord';
 
 /* ============================================================ USUARIOS */
 async function vistaUsuarios(cont) {
@@ -14,7 +15,7 @@ async function vistaUsuarios(cont) {
 
   cont.innerHTML = `
     <section class="tarjeta pendientes" id="pendientes"></section>
-    <div class="envoltorio-tabla"><table class="datos"><thead><tr><th data-ancho-min="150" data-sin-cortar>Cuenta</th><th>Email</th><th>Rango web</th><th>Rango militar</th><th>Miembro vinculado</th><th>Registrado</th><th></th></tr></thead>
+    <div class="envoltorio-tabla"><table class="datos"><thead><tr><th data-ancho-min="150" data-sin-cortar>Cuenta</th><th>Discord</th><th>Rango web</th><th>Rango militar</th><th>Miembro vinculado</th><th>Registrado</th><th></th></tr></thead>
     <tbody id="cuerpo-usuarios"></tbody></table></div>
     <p class="ayuda">Cada cuenta va vinculada a su miembro de la legión (élites y de Sargento para arriba); un miembro solo puede tener una cuenta.
     El <strong>rango web</strong> de una cuenta vinculada es automático (sale de su rango militar y cambia solo cuando asciende), salvo que le fijes uno a mano; para volver a lo automático elegí "Automático".
@@ -43,7 +44,7 @@ async function vistaUsuarios(cont) {
     pintarPendientes();
     $('#cuerpo-usuarios').innerHTML = perfiles.filter(aprobada).map(p => `<tr>
       <td><strong>${esc(p.nombre)}</strong>${p.id === estado.perfil.id ? ' <span class="etiqueta">vos</span>' : ''}</td>
-      <td style="color:var(--texto-2)">${esc(p.email)}</td>
+      <td>${p.discord_id ? chipDiscord(p) : `<span class="tenue" title="${esc(p.email || '')}">Todavía sin Discord</span>`}</td>
       <td><select class="entrada" style="height:32px;max-width:220px" data-rango="${p.id}">${opciones(p)}</select></td>
       <td>${p.miembro_id ? `<select class="entrada" style="height:32px;max-width:110px" data-grado="${p.id}">${opcionesGrado(p)}</select>` : '<span class="tenue">—</span>'}</td>
       <td><select class="entrada" style="height:32px;max-width:240px" data-miembro="${p.id}">${opcionesMiembro(p)}</select></td>
@@ -97,7 +98,7 @@ async function vistaUsuarios(cont) {
   };
   // Borrar cuentas (aprobadas, rechazadas o que no completaron sus datos)
   const borrarCuenta = async p => {
-    if (!await confirmar('Borrar cuenta', `¿Borrar la cuenta de ${p.nombre} (${p.email})? No se puede deshacer. `
+    if (!await confirmar('Borrar cuenta', `¿Borrar la cuenta de ${p.nombre} (${cuentaTxt(p)})? No se puede deshacer. `
       + `El miembro de la legión no se borra (queda sin cuenta), pero sí se borran los temas y comentarios del foro y los avisos de inactividad que cargó esa cuenta.`, 'Borrar')) return;
     try {
       await api.borrarCuenta(p.id);
@@ -113,7 +114,9 @@ async function vistaUsuarios(cont) {
   const normNombre = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const sugerido = p => {
     const libres = candidatos.filter(m => !perfiles.some(x => x.id !== p.id && x.miembro_id === m.id && aprobada(x)));
-    if (p.decl_discord) { const dn = s => String(s || '').trim().replace(/^@+/, '').toLowerCase(); const m = libres.find(m => dn(m.discord_id) && dn(m.discord_id) === dn(p.decl_discord)); if (m) return m; }
+    { const dn = s => String(s || '').trim().replace(/^@+/, '').toLowerCase();
+      const claves = [p.discord_id, p.discord_usuario, p.decl_discord].map(dn).filter(Boolean);
+      const m = libres.find(m => dn(m.discord_id) && claves.includes(dn(m.discord_id))); if (m) return m; }
     for (const nombre of [p.decl_clon, p.nombre]) {
       const n = normNombre(nombre); if (!n) continue;
       const m = libres.find(m => normNombre(m.nombre) === n || normNombre(m.nombre_iconico) === n)
@@ -154,8 +157,9 @@ async function vistaUsuarios(cont) {
       const optsG = `<option value="">—</option>` + [...RANGOS_LEGION].reverse().map(g => `<option ${g === d.grado ? 'selected' : ''}>${esc(g)}</option>`).join('');
       return `<div class="pendiente" data-pend="${p.id}">
         <div class="pend-quien"><span class="avatar chico">${esc((p.nombre || '?').trim().charAt(0).toUpperCase())}</span>
-          <div><strong>${esc(p.nombre)}</strong><small>${esc(p.email)} · se registró el ${fecha(p)}</small>
-          ${p.decl_clon ? `<small class="decl">Declaró: <b>${esc(p.decl_grado)}</b> · clon <b>${esc(p.decl_clon)}</b>${p.decl_jedi ? ` · Jedi <b>${esc(p.decl_jedi)}</b>` : ''} · Discord <b class="mono">${esc(p.decl_discord)}</b></small>` : ''}</div></div>
+          <div><strong>${esc(p.nombre)}</strong><small>se registró el ${fecha(p)}</small>
+          ${p.decl_clon ? `<small class="decl">Declaró: <b>${esc(p.decl_grado)}</b> · clon <b>${esc(p.decl_clon)}</b>${p.decl_jedi ? ` · Jedi <b>${esc(p.decl_jedi)}</b>` : ''}</small>` : ''}
+          <div class="pend-discord">${chipDiscord(p, true)}</div></div></div>
         <label class="campo"><span>Nombre en la legión</span><select class="entrada" data-campo="miembro">${optsTodos}</select></label>
         <label class="campo"><span>Rango en la legión</span><select class="entrada" data-campo="grado" ${d.miembro ? '' : 'disabled'}>${optsG}</select></label>
         <label class="campo"><span>Élite</span><select class="entrada" data-campo="elite" ${d.miembro ? '' : 'disabled'}>${optsE}</select></label>
@@ -172,11 +176,11 @@ async function vistaUsuarios(cont) {
            ${pend.map(tarjeta).join('')}`
         : '<p class="vacio-chico">No hay cuentas esperando aprobación.</p>'}
       ${sinDatos.length ? `<details class="pend-rechazadas"><summary>Todavía completando sus datos in-game (${sinDatos.length})</summary>
-        ${sinDatos.map(p => `<div class="pend-rech"><span><strong>${esc(p.nombre)}</strong> <small>${esc(p.email)} · ${fecha(p)}</small></span>
+        ${sinDatos.map(p => `<div class="pend-rech"><span><strong>${esc(p.nombre)}</strong> <small>${esc(cuentaTxt(p))} · ${fecha(p)}</small></span>
           <span><button class="btn chico" data-accion-sd="rechazar" data-id="${p.id}">Rechazar</button>
           <button class="btn chico peligro" data-borrar-pend="${p.id}">Borrar</button></span></div>`).join('')}</details>` : ''}
       ${rech.length ? `<details class="pend-rechazadas"><summary>Cuentas rechazadas (${rech.length})</summary>
-        ${rech.map(p => `<div class="pend-rech"><span><strong>${esc(p.nombre)}</strong> <small>${esc(p.email)} · ${fecha(p)}</small></span>
+        ${rech.map(p => `<div class="pend-rech"><span><strong>${esc(p.nombre)}</strong> <small>${esc(cuentaTxt(p))} · ${fecha(p)}</small></span>
           <span><button class="btn chico" data-reabrir="${p.id}">Volver a pendientes</button>
           <button class="btn chico peligro" data-borrar-pend="${p.id}">Borrar</button></span></div>`).join('')}</details>` : ''}`;
   }
@@ -199,7 +203,7 @@ async function vistaUsuarios(cont) {
     const sd = ev.target.closest('[data-accion-sd]');
     if (sd) {
       const p = perfiles.find(x => String(x.id) === sd.dataset.id);
-      if (!await confirmar('Rechazar cuenta', `¿Rechazar la cuenta de ${p.nombre} (${p.email})? No va a poder entrar al panel.`, 'Rechazar')) return;
+      if (!await confirmar('Rechazar cuenta', `¿Rechazar la cuenta de ${p.nombre} (${cuentaTxt(p)})? No va a poder entrar al panel.`, 'Rechazar')) return;
       try { await api.cambiarEstadoCuenta(p.id, 'rechazada'); p.estado = 'rechazada'; aviso(`Cuenta de ${p.nombre} rechazada.`); pintar(); } catch (e) { fallo(e); }
       return;
     }
@@ -213,7 +217,7 @@ async function vistaUsuarios(cont) {
     const b = ev.target.closest('[data-accion]'); if (!b) return;
     const p = perfiles.find(x => String(x.id) === b.closest('[data-pend]').dataset.pend), d = datosDe(p);
     if (b.dataset.accion === 'rechazar') {
-      if (!await confirmar('Rechazar cuenta', `¿Rechazar la cuenta de ${p.nombre} (${p.email})? No va a poder entrar al panel. Después la podés volver a pendientes.`, 'Rechazar')) return;
+      if (!await confirmar('Rechazar cuenta', `¿Rechazar la cuenta de ${p.nombre} (${cuentaTxt(p)})? No va a poder entrar al panel. Después la podés volver a pendientes.`, 'Rechazar')) return;
       try { await api.cambiarEstadoCuenta(p.id, 'rechazada'); p.estado = 'rechazada'; aviso(`Cuenta de ${p.nombre} rechazada.`); pintar(); actualizarPendientes(); }
       catch (e) { fallo(e); }
       return;

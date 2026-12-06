@@ -27,7 +27,7 @@ function crearApiSupabase() {
     return new Error(m);
   }
 
-  // El link del mail de confirmación vuelve a la página del panel
+  // Al volver de Discord se vuelve a la página del panel
   const urlPanel = () => location.origin + location.pathname;
 
   async function perfilDe(user) {
@@ -38,15 +38,20 @@ function crearApiSupabase() {
       const { data: baja } = await sb.rpc('cuenta_de_baja');
       if (baja) p.estado = 'baja';
     }
-    return p || { id: user.id, nombre: user.email, email: user.email, rango: 1, estado: 'pendiente' };
+    let r = p || { id: user.id, nombre: user.email, email: user.email, rango: 1, estado: 'pendiente' };
+    // Si ya autorizó Discord pero el perfil todavía no lo tiene, se guarda (y recién ahí se borra el mail)
+    if (p && !p.discord_id) {
+      const { data } = await sb.auth.getUser();
+      if ((data?.user?.identities || []).some(i => i.provider === 'discord')) r = { ...ok(await sb.rpc('vincular_discord')) };
+    }
+    r.sinDiscord = !r.discord_id;   // las cuentas sin Discord vinculado no pueden usar el panel
+    return r;
   }
 
   return {
-    async registrar(email, pass, nombre) {
-      const d = ok(await sb.auth.signUp({ email, password: pass, options: { data: { nombre }, emailRedirectTo: urlPanel() } }));
-      return d.session ? perfilDe(d.user) : null; // null = tiene que confirmar el email con el link del mail
-    },
-    async reenviarConfirmacion(email) { ok(await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: urlPanel() } })); },
+    // Discord: entrar o crear la cuenta, y vincularlo a una cuenta vieja con mail (las dos van a Discord y vuelven al panel)
+    async entrarConDiscord() { ok(await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email' } })); },
+    async vincularDiscord() { ok(await sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: urlPanel(), scopes: 'identify email' } })); },
     async entrar(email, pass) {
       const d = ok(await sb.auth.signInWithPassword({ email, password: pass }));
       return perfilDe(d.user);
@@ -291,7 +296,7 @@ function crearApiSupabase() {
     },
     async cambiarEstadoCuenta(perfilId, estado) { ok(await sb.from('perfiles').update({ estado }).eq('id', perfilId)); },
     async completarDatosCuenta(d) {
-      return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi, p_discord: d.discord }));
+      return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi }));
     },
 
     suscribir(tabla, alCambiar) {
@@ -349,6 +354,8 @@ function crearApiDemo() {
   const exigirAdmin = db => { const u = usuarioActual(db); if (!u || u.rango < 8 || (u.estado && u.estado !== 'aprobada')) throw new Error('No tenés permiso para hacer esto.'); };
 
   return {
+    async entrarConDiscord() { throw new Error('Entrar con Discord funciona solo con Supabase conectado.'); },
+    async vincularDiscord() { throw new Error('Vincular Discord funciona solo con Supabase conectado.'); },
     async registrar(email, pass, nombre) {
       await espera(); const db = leer();
       email = email.trim().toLowerCase();

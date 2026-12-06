@@ -4,6 +4,9 @@
 async function arrancar() {
   $$('[data-nombre-sitio]').forEach(e => e.textContent = NOMBRE_SITIO);
   $$('[data-demo]').forEach(e => e.hidden = !MODO_DEMO);
+  $$('[data-no-demo]').forEach(e => e.hidden = MODO_DEMO);
+  if (MODO_DEMO) $('#acceso-mail').open = true;
+  errorDeDiscord();
   iniciarAcceso();
   $('#btn-salir').onclick = async () => {
     if (estado.subPendientes) { try { estado.subPendientes(); } catch {} estado.subPendientes = null; }

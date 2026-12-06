@@ -167,36 +167,45 @@ function mostrarEspera(perfil) {
   $('#pantalla-acceso').hidden = true;
   $('#pantalla-espera').hidden = false;
   const baja = perfil.estado === 'baja';
-  const rechazada = perfil.estado === 'rechazada', datos = !baja && (perfil.estado === 'datos' || corrigiendoDatos);
-  $('#espera-icono').textContent = rechazada || baja ? '✕' : datos ? '✎' : '⏳';
-  $('#espera-titulo').textContent = baja ? 'Cuenta dada de baja' : rechazada ? 'Cuenta no aprobada' : datos ? 'Completá tus datos de la legión' : 'Cuenta pendiente de aprobación';
-  $('#espera-texto').textContent = baja
+  const rechazada = perfil.estado === 'rechazada';
+  const discord = !baja && !rechazada && perfil.sinDiscord, vieja = discord && perfil.estado === 'aprobada';
+  const datos = !baja && !discord && (perfil.estado === 'datos' || corrigiendoDatos);
+  $('#espera-icono').textContent = rechazada || baja ? '✕' : discord ? '🔗' : datos ? '✎' : '⏳';
+  $('#espera-titulo').textContent = baja ? 'Cuenta dada de baja' : rechazada ? 'Cuenta no aprobada' : vieja ? 'Actualización del panel: vinculá tu Discord'
+    : discord ? 'Vinculá tu Discord' : datos ? 'Completá tus datos de la legión' : 'Cuenta pendiente de aprobación';
+  $('#espera-texto').textContent = vieja
+    ? 'Ahora las cuentas se confirman con Discord. Para seguir usando el panel, vinculá tu cuenta de Discord. Cuando quede vinculada vas a entrar siempre con Discord, y tu mail y tu contraseña se borran del panel porque ya no hacen falta.'
+    : discord ? 'Para pedir acceso al panel, primero vinculá tu cuenta de Discord: así un administrador puede confirmar quién sos.'
+    : baja
     ? 'Tu miembro figura como inactivo en la legión, así que la cuenta no puede entrar al panel. Si volviste, pedile a un comandante que te reactive.'
     : rechazada
     ? 'Un administrador no aprobó esta cuenta. Si creés que es un error, hablá con un administrador de la legión.'
     : datos ? 'Antes de pedir acceso al panel, declará tus datos in-game. Con esto un administrador te identifica y aprueba tu cuenta.'
     : 'Tus datos se enviaron. Un administrador tiene que aprobar tu cuenta y vincularla con tu nombre en la legión antes de que puedas entrar al panel. Esta pantalla se actualiza sola cuando te aprueben.';
-  $('#espera-cuenta').textContent = `${perfil.nombre || ''} · ${perfil.email || ''}`;
+  $('#espera-cuenta').textContent = [perfil.nombre, perfil.discord_usuario ? '@' + perfil.discord_usuario : perfil.email].filter(Boolean).join(' · ');
+  $('#espera-discord').hidden = !discord;
+  $('#btn-vincular-discord').onclick = async ev => {
+    ev.currentTarget.disabled = true;
+    try { await api.vincularDiscord(); } catch (e) { fallo(e); ev.currentTarget.disabled = false; }
+  };
   const f = $('#form-datos');
   f.hidden = !datos;
-  $('#btn-espera-comprobar').hidden = datos;
-  $('#btn-espera-corregir').hidden = datos || perfil.estado !== 'pendiente';
-  $('#decl-resumen').hidden = datos || rechazada || !perfil.decl_clon;
+  $('#btn-espera-comprobar').hidden = datos || discord;
+  $('#btn-espera-corregir').hidden = datos || discord || perfil.estado !== 'pendiente';
+  $('#decl-resumen').hidden = datos || discord || rechazada || !perfil.decl_clon;
   if (!$('#decl-resumen').hidden) $('#decl-resumen').innerHTML = `
     <div><span class="dato-etiqueta">Rango</span><div>${esc(perfil.decl_grado)}</div></div>
     <div><span class="dato-etiqueta">Clon</span><div>${esc(perfil.decl_clon)}</div></div>
     <div><span class="dato-etiqueta">Jedi</span><div>${esc(perfil.decl_jedi || '—')}</div></div>
-    <div><span class="dato-etiqueta">Discord ID</span><div class="mono">${esc(perfil.decl_discord)}</div></div>`;
+    <div><span class="dato-etiqueta">Discord</span><div>${perfil.discord_id ? chipDiscord(perfil) : `<span class="mono">${esc(perfil.decl_discord)}</span>`}</div></div>`;
   if (datos) {
     f.grado.innerHTML = '<option value="">— Elegí tu rango —</option>' + [...RANGOS_LEGION].reverse().map(g => `<option>${esc(g)}</option>`).join('');
     f.grado.value = perfil.decl_grado || ''; f.clon.value = perfil.decl_clon || perfil.nombre || '';
-    f.jedi.value = perfil.decl_jedi || ''; f.discord.value = perfil.decl_discord || '';
+    f.jedi.value = perfil.decl_jedi || ''; $('#datos-discord').innerHTML = chipDiscord(perfil);
     $('#datos-error').hidden = true;
     f.onsubmit = async ev => {
       ev.preventDefault();
-      const d = { grado: f.grado.value, clon: f.clon.value.trim(), jedi: f.jedi.value.trim(), discord: f.discord.value.trim() };
-      d.discord = d.discord.replace(/^@+/, '').trim();
-      if (d.discord.length < 2) { $('#datos-error').textContent = 'Escribí tu usuario de Discord.'; $('#datos-error').hidden = false; return; }
+      const d = { grado: f.grado.value, clon: f.clon.value.trim(), jedi: f.jedi.value.trim() };
       $('#btn-datos').disabled = true;
       try { await api.completarDatosCuenta(d); corrigiendoDatos = false; aviso('Datos enviados. Ahora falta que un administrador apruebe tu cuenta.'); await comprobarEspera(false); }
       catch (e) { $('#datos-error').textContent = e.message; $('#datos-error').hidden = false; }
@@ -211,7 +220,7 @@ async function comprobarEspera(conAviso = true) {
   try {
     const p = await api.sesionActual();
     if (!p) return mostrarAcceso();
-    if (p.estado && p.estado !== 'aprobada') { mostrarEspera(p); if (conAviso && p.estado === 'pendiente') aviso('Tu cuenta todavía no fue aprobada.'); return; }
+    if (p.sinDiscord || (p.estado && p.estado !== 'aprobada')) { mostrarEspera(p); if (conAviso && p.estado === 'pendiente') aviso('Tu cuenta todavía no fue aprobada.'); return; }
     if (limpiarEspera) { try { limpiarEspera(); } catch {} limpiarEspera = null; }
     $('#pantalla-espera').hidden = true;
     await entrarApp(p);
@@ -225,7 +234,7 @@ function iniciarAcceso() {
     $$('[data-solo="registrar"]').forEach(x => x.hidden = modoAcceso !== 'registrar');
     $('#btn-acceso').textContent = modoAcceso === 'registrar' ? 'Crear cuenta' : 'Entrar';
     $('[name=pass]').autocomplete = modoAcceso === 'registrar' ? 'new-password' : 'current-password';
-    $('#acceso-error').hidden = true; $('#acceso-info').hidden = true; $('#btn-reenviar-confirmacion').hidden = true;
+    $('#acceso-error').hidden = true; $('#acceso-info').hidden = true;
   });
 
   $('#form-acceso').onsubmit = async ev => {
@@ -237,30 +246,40 @@ function iniciarAcceso() {
     btn.disabled = true;
     try {
       const perfil = modoAcceso === 'registrar' ? await api.registrar(email, pass, nombre) : await api.entrar(email, pass);
-      if (!perfil) {
-        $('#acceso-info').textContent = `Cuenta creada. Te mandamos un mail a ${email}: tocá el link para confirmarla y entrás directo. Si no lo ves, revisá spam.`;
-        $('#acceso-info').hidden = false; mostrarReenvio(email);
-      } else { f.reset(); await entrarApp(perfil); }
-    } catch (e) {
-      mostrarErrorAcceso(e.message);
-      if (e.sinVerificar) mostrarReenvio(email);
-    }
+      if (perfil) { f.reset(); await entrarApp(perfil); }
+    } catch (e) { mostrarErrorAcceso(e.message); }
     finally { btn.disabled = false; }
   };
-  $('#btn-reenviar-confirmacion').onclick = async ev => {
-    const b = ev.currentTarget; b.disabled = true; $('#acceso-error').hidden = true;
-    try { await api.reenviarConfirmacion(b.dataset.email); $('#acceso-info').textContent = 'Te mandamos el mail de nuevo. Tocá el link del último que te llegó.'; $('#acceso-info').hidden = false; }
-    catch (er) { mostrarErrorAcceso(er.message); }
-    setTimeout(() => { b.disabled = false; }, 30000);
+  $('#btn-discord').onclick = async ev => {
+    ev.currentTarget.disabled = true;
+    try { await api.entrarConDiscord(); } catch (e) { fallo(e); ev.currentTarget.disabled = false; }
   };
 }
-function mostrarReenvio(email) { const b = $('#btn-reenviar-confirmacion'); b.dataset.email = email; b.hidden = false; }
+/* Discord verificado: foto, nombre y usuario (lo que devolvió Discord, no lo que escribió la persona) */
+function chipDiscord(p, conId = false) {
+  if (!p.discord_id) return '<span class="tenue">Sin Discord vinculado</span>';
+  const foto = /^https:\/\/cdn\.discordapp\.com\/[^'"\s<>]+$/.test(p.discord_avatar || '') ? `<img src="${esc(p.discord_avatar)}" alt="">` : '';
+  return `<span class="chip-discord" title="Discord ID ${esc(p.discord_id)}">${foto}<span><strong>${esc(p.discord_nombre || p.discord_usuario)}</strong>`
+    + `<small>@${esc(p.discord_usuario)}${conId ? ` · <span class="mono">${esc(p.discord_id)}</span>` : ''}</small></span><b class="chip-discord-ok">✓ Verificado</b></span>`;
+}
+// Al volver de Discord con un error (canceló, o ese Discord ya es de otra cuenta), se avisa y se limpia la dirección
+function errorDeDiscord() {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
+  const m = q.get('error_description') || h.get('error_description') || q.get('error') || h.get('error');
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  const t = decodeURIComponent(m.replace(/\+/g, ' '));
+  aviso(/already linked|already exists|already registered/i.test(t) ? 'Ese Discord ya está vinculado a otra cuenta del panel.'
+    : /access_denied|denied|cancel/i.test(t) ? 'No se autorizó en Discord. Probá de nuevo.'
+    : /manual linking/i.test(t) ? 'Vincular Discord todavía no está habilitado. Avisale al Administrador Web.'
+    : 'No se pudo conectar con Discord: ' + t, 'error');
+}
 
 function mostrarErrorAcceso(m) { $('#acceso-error').textContent = m; $('#acceso-error').hidden = false; }
 
 /* ------------------------------------------------------------ app */
 async function entrarApp(perfil) {
-  if (perfil.estado && perfil.estado !== 'aprobada') return mostrarEspera(perfil);
+  if (perfil.sinDiscord || (perfil.estado && perfil.estado !== 'aprobada')) return mostrarEspera(perfil);
   estado.perfil = perfil;
   try { estado.ajustes = await api.obtenerAjustes(); } catch (e) { fallo(e); }
   $('#pantalla-acceso').hidden = true;
