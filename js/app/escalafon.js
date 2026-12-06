@@ -16,7 +16,8 @@ const NIVELES_ESCALAFON = [
   { titulo: 'Élites',      filtro: m => esEliteSinSGT(m) },
 ];
 // Élite: solo si lo es, con su especialidad (Reconocimiento, Asalto, Apoyo o ARC)
-const eliteEsc = m => ELITES[m.elite] ? ELITES[m.elite].replace(/ Élite$/, '') : '';
+// De Comandante en adelante: "Todas" (+ ARC si lo es)
+const eliteEsc = (m, todas) => todas ? 'Todas' + (m.elite === 'ARC' ? ' + ARC' : '') : ELITES[m.elite] ? ELITES[m.elite].replace(/ Élite$/, '') : '';
 // Rangos del staff de Unity, de mayor a menor, con el color de su reborde (como en el Discord). Los carga solo el Administrador Web.
 // "nombre" es el valor guardado en la base; "etiqueta", cómo se muestra en el orden de rangos.
 const RANGOS_STAFF = [
@@ -85,8 +86,8 @@ async function vistaEscalafon(cont) {
         <dl class="esc-datos">
           ${dato('Nombre icónico', tieneIconico(m) ? m.nombre_iconico : '')}
           ${dato('Nombre Jedi', (m.nombre_jedi || '').trim())}
-          ${dato('Élite', eliteEsc(m))}
-          ${m.rango_staff ? `<div><dt>Rango en el staff</dt><dd><span class="staff-tag" style="--c:${colorStaff(m.rango_staff)}">${esc(m.rango_staff)}</span></dd></div>` : ''}
+          ${dato('Élite', eliteEsc(m, nivel.todas))}
+          ${m.rango_staff ? `<div><dt>Rango Staff</dt><dd><span class="staff-tag" style="--c:${colorStaff(m.rango_staff)}">${esc(m.rango_staff)}</span></dd></div>` : ''}
         </dl>
       </div>
     </article>`;
@@ -103,14 +104,27 @@ async function vistaEscalafon(cont) {
             </section>`).join('')}
         </div>
       </div>
-      <aside class="esc-lateral tarjeta">
-        <h3>Información</h3>
-        <p class="esc-p">En el escalafón militar encontrarás la estructura jerárquica de la 21st y sus miembros, ordenados de mayor a menor rango.
-          También estará información importante de cada miembro, como el nombre de su Jedi, su rango en el staff, el icónico y si es Élite o no.</p>
-        <p class="esc-p">Para mayor coordinación y entendimiento de cuál es la relación del staff y la legión, se deja a disposición el orden de los rangos del staff.
-          Ante cualquier consulta relacionada con lo mismo, se podrá contactar a las personas que pertenecen a él.</p>
+      <aside class="esc-lateral tarjeta esc-info">
+        <header class="esc-info-cab">
+          <span class="esc-info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></svg></span>
+          <div><h3>Información</h3><small>21st · Legión y staff</small></div>
+        </header>
+        <div class="esc-info-bloque">
+          <div class="esc-info-tit"><span class="esc-info-mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v6l-5 3-5-3z"/><path d="M12 13v3"/><circle cx="12" cy="18.5" r="2.5"/></svg></span>Escalafón militar</div>
+          <p>En el escalafón militar encontrarás la estructura jerárquica de la 21st y sus miembros, ordenados de mayor a menor rango.
+            También estará información importante de cada miembro, como el nombre de su Jedi, su rango en el staff, el icónico y si es Élite o no.</p>
+        </div>
+        <div class="esc-info-bloque">
+          <div class="esc-info-tit"><span class="esc-info-mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></span>Staff y legión</div>
+          <p>Para mayor coordinación y entendimiento de cuál es la relación del staff y la legión, se deja a disposición el orden de los rangos del staff.
+            Ante cualquier consulta relacionada con lo mismo, se podrá contactar a las personas que pertenecen a él.</p>
+        </div>
         <h4 class="esc-sub">Orden de rangos del staff</h4>
-        <ol class="esc-jerarquia">${RANGOS_STAFF.map(r => `<li><span class="staff-tag" style="--c:${r.color}">${esc(r.etiqueta)}</span></li>`).join('')}</ol>
+        <div class="staff-escala">
+          <span class="staff-extremo">▲ Mayor rango</span>
+          <ol>${RANGOS_STAFF.map((r, n) => `<li style="--c:${r.color}"><span class="staff-n">${n + 1}</span><span class="staff-nombre">${esc(r.etiqueta)}</span></li>`).join('')}</ol>
+          <span class="staff-extremo">▼ Menor rango</span>
+        </div>
       </aside>
     </div>`;
 }

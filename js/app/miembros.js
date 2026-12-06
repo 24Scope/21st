@@ -200,7 +200,7 @@ async function vistaMiembros(cont) {
           <label class="campo"><span>SteamID64</span><input name="steam_id64" maxlength="20" class="mono" value="${esc(m.steam_id64)}" placeholder="7656119…"></label>
         </div>
         <p class="ayuda" id="aviso-steam" style="margin:-6px 0 12px">Completá uno de los dos y el otro se calcula solo.</p>
-        ${esAdmin() ? `<label class="campo"><span>Rango en el staff <small class="tenue">(solo Administrador Web)</small></span><select name="rango_staff">
+        ${esAdmin() ? `<label class="campo"><span>Rango Staff <small class="tenue">(solo Administrador Web)</small></span><select name="rango_staff">
           <option value="">No está en el staff</option>${RANGOS_STAFF.map(r => `<option ${m.rango_staff === r.nombre ? 'selected' : ''}>${esc(r.nombre)}</option>`).join('')}</select></label>` : ''}
         <label class="campo"><span>Notas</span><textarea name="notas" maxlength="500">${esc(m.notas)}</textarea></label>
         <div class="modal-pie"><button type="button" class="btn" data-cancelar>Cancelar</button><button class="btn primario">Guardar</button></div>
