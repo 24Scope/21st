@@ -1622,3 +1622,7 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 /* ===== Informar inactividad: informe para Discord (v121) ===== */
 .informe-texto { margin: 0 0 8px; padding: 12px 14px; background: var(--superficie-2); border: 1px solid var(--borde); border-left: 3px solid #5865f2; border-radius: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; user-select: all; }
 .informe-texto.tenue { color: var(--texto-3); font-family: inherit; user-select: none; }
+
+/* ===== Planillas: miembros actuales de la categoría (v123) ===== */
+.cat-actuales { height: 32px; padding: 0 12px; gap: 5px; background: var(--superficie-2); border-color: var(--borde); }
+.cat-actuales i { font-style: normal; color: var(--texto-3); margin: 0 3px; }

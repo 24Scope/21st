@@ -108,6 +108,7 @@ async function vistaRegistro(cat, cont) {
     Las columnas en <span class="muestra-calc">gris</span> se calculan solas.</p>` : `
     <div class="herramientas">
       ${navegacion}
+      <span class="bu-actuales cat-actuales" id="cat-actuales" title="Miembros actuales de la legión en esta planilla">👥 …</span>
       <span class="espacio"></span>
       ${conVista && puedeEditar() ? `<div class="selector-modo" role="tablist" aria-label="Modo">
         <button data-modo="ver" role="tab">👁 Vista</button>
@@ -383,7 +384,7 @@ async function vistaRegistro(cat, cont) {
       return { ...m, grado: grado || m.grado, elite: elite || m.elite, activo: true };
     }));
     hoja.filas.forEach((_, f) => recalcular(f));
-    if (esBU) actualizarActualesBU();
+    if (esBU) actualizarActualesBU(); else pintarActuales();
     hoja.sel = { f: Math.min(hoja.sel.f, Math.max(hoja.filas.length - 1, 0)), c: Math.min(hoja.sel.c, cols.length - 1) };
     pintar();
   }
@@ -470,15 +471,6 @@ async function vistaRegistro(cat, cont) {
 
     const tarjeta = (n, t, extra = '') => `<div class="tarjeta resumen-vista">${extra}<div class="dato-grande">${n}</div><div class="dato-etiqueta">${t}</div></div>`;
     hc.innerHTML = esBU ? `<div id="vista-tabla"></div>` : `
-      <div class="rejilla resumen-hoja">
-        ${tarjeta(hoja.filas.length, 'Miembros en la planilla')}
-        ${tarjeta(formatoNum(suma), colTotal ? esc(colTotal.nombre) + ' (suma)' : 'Actividades (suma)')}
-        ${tarjeta(formatoNum(Math.round(suma / Math.max(1, hoja.filas.length) * 10) / 10), 'Promedio por miembro')}
-        ${Object.entries(estados).sort((a, b) => ['ok', 'medio', 'neutro', 'mal'].indexOf(claseEstado(a[0])) - ['ok', 'medio', 'neutro', 'mal'].indexOf(claseEstado(b[0])))
-            .map(([v, n]) => tarjeta(n, pastilla(v))).join('')}
-        ${tarjeta(sinActividad, 'Sin actividad')}
-        ${conInact ? tarjeta(conInact, 'Con inactividad declarada') : ''}
-      </div>
       <div class="herramientas vista-filtros">
         <input class="entrada" id="vista-buscar" placeholder="Buscar miembro o rango…" style="max-width:280px" value="${esc(hoja.busqueda || '')}">
         <span class="tenue" style="font-size:12.5px">Clic en un encabezado para ordenar</span>
@@ -611,6 +603,16 @@ async function vistaRegistro(cat, cont) {
     const num = `<b class="bu-adv-n ${n ? 'con' : ''}">${n ? '⚠ ' + formatoNum(n) : '0'}</b>`;
     if (accesoBU(f, c.col.clave) !== 'editar' || bloq) return `<td class="num">${n ? num : '<span class="tenue">–</span>'}</td>`;
     return `<td class="num"><span class="bu-stepper"><button type="button" data-adv="-1" data-qf="${f}" data-qc="${c.ci}" ${n ? '' : 'disabled'} title="Quitar una advertencia">−</button>${num}<button type="button" data-adv="1" data-qf="${f}" data-qc="${c.ci}" title="Sumar una advertencia">+</button></span></td>`;
+  }
+  // Miembros actuales de la categoría (hoy, sin importar el mes que se mire): por rango o, en Élites, por rama
+  const NOMBRES_CAT_ACTUALES = { comandantes: 'Comandantes', oficiales: 'Oficiales', suboficiales: 'Suboficiales', cabos: 'Cabos', soldados: 'Soldados' };
+  function pintarActuales() {
+    const el = $('#cat-actuales', cont); if (!el) return;
+    const actuales = (hoja.personas || []).filter(m => m.activo && config.incluye.includes(m.categoria) && (!config.filtro || config.filtro(m)));
+    const partes = config.secciones
+      ? config.secciones.lista.map(s => [actuales.filter(m => s.valores.includes(m[config.secciones.campo])).length, s.titulo.replace(/ Élites$/, '')])
+      : config.incluye.map(k => [actuales.filter(m => m.categoria === k).length, NOMBRES_CAT_ACTUALES[k] || k]);
+    el.innerHTML = '👥 ' + partes.map(([n, t]) => `<b>${n}</b> ${esc(n === 1 ? (t === 'Comandantes' ? 'Comandante' : t.replace(/(es|s)$/, '')) : t)}`).join('<i>·</i>');
   }
   // Miembros actuales de la BU (siempre los del mes en curso)
   async function actualizarActualesBU() {
