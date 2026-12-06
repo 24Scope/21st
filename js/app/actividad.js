@@ -73,10 +73,9 @@ async function vistaActividad(cont) {
           <div class="staff-fila"><input name="staff" class="entrada" maxlength="120" placeholder="Nombre del staff" autocomplete="off" aria-label="Staff">
             <label class="interruptor chico staff-hceu"><input type="checkbox" name="hceu"> Con HCEU</label></div></div>
         <div id="campos-informe" hidden>
-          <div class="fila-campos tres">
+          <div class="fila-campos">
             <label class="campo"><span>Lugar</span><input name="lugar" maxlength="80" placeholder="Ej: Umbara" autocomplete="off"></label>
             <label class="campo"><span>Duración (minutos)</span><input name="duracion" type="number" min="1" max="720" step="1" placeholder="Ej: 70"></label>
-            <label class="campo" id="campo-desemp"><span>Desempeño (0 a 10)</span><input name="desempeno" type="number" min="0" max="10" step="0.5" placeholder="Ej: 8.5"></label>
           </div>
           <label class="campo"><span>¿En qué consistió?</span><textarea name="consistio" maxlength="2000" rows="3" placeholder="Ej: Avanzada y abordaje con objetivos secundarios"></textarea></label>
           <label class="campo" id="campo-obs-ent"><span>Observaciones <small class="tenue">(opcional; si lo dejás vacío va N/A)</small></span><input name="observaciones" maxlength="1000" placeholder="N/A" autocomplete="off"></label>
@@ -198,12 +197,11 @@ async function vistaActividad(cont) {
     const esEntren = () => ['ent_21', 'ent_bu', 'ent_esp'].includes(f.tipo.value);
     const limpiaTxt = v => String(v || '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
     const faltaStaff = () => !limpiaTxt(f.staff.value) && !f.hceu.checked ? 'Poné el staff (o marcá HCEU).' : '';
-    const desemp = () => { const v = f.desempeno.value.trim(); return v === '' || isNaN(+v) || +v < 0 || +v > 10 ? null : +v; };
     function faltaDatos() {
       if (conResultado() || f.tipo.value === 'minirol') return '';
       const dur = +f.duracion.value;
       return !limpiaTxt(f.lugar.value) ? 'Poné el lugar.' : !(Number.isInteger(dur) && dur >= 1 && dur <= 720) ? 'Poné cuánto duró (en minutos).'
-        : !limpiaTxt(f.consistio.value) ? 'Poné en qué consistió.' : esEntren() && desemp() === null ? 'Poné el desempeño (de 0 a 10).' : '';
+        : !limpiaTxt(f.consistio.value) ? 'Poné en qué consistió.' : '';
     }
     const faltaInforme = () => esTryEsp() && !f.especializacion.value ? 'Elegí la especialización.' : !f.fecha.value ? 'Poné la fecha.'
       : faltaStaff() || (conResultado() ? errorTry() : faltaDatos());
@@ -231,7 +229,7 @@ async function vistaActividad(cont) {
         }
         return ['**「Legiones: 21st」**', linea, `> **Fecha:** ${fecha}.`, linea, `> **Entrenadores:** ${quienes}`, `> **Staff:** ${staff}`, linea,
           `> **Duración:** ${dur}`, `> **Lugar:**  ${limpiaTxt(f.lugar.value)}`, `> **Consistió:** ${limpiaTxt(f.consistio.value)}`,
-          `> **Desempeño:** ${desemp()}/10.`, `> **Observaciones:** ${conPunto(limpiaTxt(f.observaciones.value) || 'N/A')}`].join('\n');
+          `> **Observaciones:** ${conPunto(limpiaTxt(f.observaciones.value) || 'N/A')}`].join('\n');
       }
       if (esTryBU()) {
         const gente = (k, t) => { const l = listaTry(k); return l.length ? ['', `> **${t}**`, ...l.map(x => `> > ${[x.grado, x.nombre].filter(Boolean).join(' ')}`)] : []; };
@@ -396,8 +394,7 @@ async function vistaActividad(cont) {
       const conDatos = !!f.tipo.value && !conResultado() && f.tipo.value !== 'minirol';
       $('#campos-informe').hidden = !conDatos;
       [f.lugar, f.duracion, f.consistio].forEach(x => { x.required = conDatos; });
-      $('#campo-desemp').hidden = $('#campo-obs-ent').hidden = !esEntren();
-      f.desempeno.required = conDatos && esEntren();
+      $('#campo-obs-ent').hidden = !esEntren();
       $('#campo-esp').hidden = !tEsp;
       f.especializacion.required = tEsp;
       f.especializacion.disabled = tEsp && !eligeLibre;
@@ -458,7 +455,7 @@ async function vistaActividad(cont) {
           resultados: esTryBU() ? { staff, hceu, pasaron: listaTry('pasaron').map(limpio), no_pasaron: listaTry('no_pasaron').map(limpio) }
             : f.tipo.value === 'minirol' ? { staff, hceu }
             : { staff, hceu, lugar: limpiaTxt(f.lugar.value), duracion: +f.duracion.value, consistio: f.consistio.value.trim(),
-                ...(esEntren() ? { desempeno: desemp(), observaciones: limpiaTxt(f.observaciones.value) } : {}) } });
+                ...(esEntren() ? { observaciones: limpiaTxt(f.observaciones.value) } : {}) } });
         mias.unshift(nueva);
         const aBU = nueva.tipo === 'try_bu' ? (nueva.resultados?.pasaron || []).filter(x => x.nuevo).length : 0;
         aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.${aBU ? ` ${plural(aBU, 'persona agregada', 'personas agregadas')} a Actividad BU.` : ''}`);
