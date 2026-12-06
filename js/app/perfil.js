@@ -111,9 +111,12 @@ async function vistaPerfil(cont) {
   const m = porId.get(miembroId);
   if (!m) { cont.innerHTML = '<div class="vacio">Ese miembro no existe o fue borrado.</div>'; return; }
   if (!puedeVerPerfil(m)) {
-    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Perfil privado</h2>
-      <p>No podés ver el perfil de ${esc(m.grado)} ${esc(m.nombre)}. Los oficiales ven los perfiles de élites y suboficiales, y los comandantes los de todos.</p>
+    // Sin permiso: aviso y vuelve a donde estaba (si entró directo por el link, queda el mensaje en la página)
+    const txt = 'No posees los permisos suficientes para acceder a este perfil.';
+    aviso(txt, 'error');
+    cont.innerHTML = `<div class="sin-acceso tarjeta"><h2>Sin permisos</h2><p>${txt}</p>
       <a class="btn" href="#/perfil">Ir a mi perfil</a></div>`;
+    if (history.length > 1) history.back();
     return;
   }
   const etiqueta = id => { const x = porId.get(id); return x ? `${x.grado} ${x.nombre}` : `#${id}`; };
