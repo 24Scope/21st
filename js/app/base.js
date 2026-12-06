@@ -320,13 +320,22 @@ async function actualizarPendientes() {
   } catch {}
 }
 
-// Hora de Argentina (la del servidor de referencia) en la barra de arriba
-let relojArg = null;
+// Hora de Argentina en la barra de arriba. Se toma la hora del servidor (no la de la compu, que puede estar mal)
+// y se corrige la diferencia; se vuelve a sincronizar cada 10 minutos.
+let relojArg = null, desfaseReloj = 0;
+async function sincronizarReloj() {
+  try {
+    const t0 = Date.now(), srv = await api.horaServidor(), t1 = Date.now();
+    if (t1 - t0 < 5000) desfaseReloj = srv - (t0 + t1) / 2;   // se descuenta la mitad del viaje de ida y vuelta
+  } catch {}
+}
+const ahoraReal = () => new Date(Date.now() + desfaseReloj);
 function iniciarReloj() {
   const el = $('#reloj-arg'); if (!el || relojArg) return;
   const fmt = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  const pintar = () => { el.innerHTML = `<span class="reloj-hora">${fmt.format(new Date())}</span><span class="reloj-zona">ARG</span>`; };
+  const pintar = () => { el.innerHTML = `<span class="reloj-hora">${fmt.format(ahoraReal())}</span><span class="reloj-zona">ARG</span>`; };
   pintar(); relojArg = setInterval(pintar, 1000);
+  sincronizarReloj().then(pintar); setInterval(sincronizarReloj, 10 * 60e3);
 }
 
 function seccionesVisibles() {
