@@ -77,7 +77,9 @@ const CATS_VISTA = { ...Object.fromEntries(Object.entries(CATEGORIAS_MIEMBRO).fi
 
 async function vistaMiembros(cont) {
   let [todos, idsBU] = await Promise.all([api.listarMiembros(), idsBUActual()]);
-  let miembros = ordenarMiembros(todos.filter(esDeLegion));
+  // Los dados de baja no figuran acá (siguen en las planillas del mes de la baja y anteriores)
+  const deLaLista = lista => ordenarMiembros(lista.filter(m => m.activo && esDeLegion(m)));
+  let miembros = deLaLista(todos);
   const filtro = { texto: '', cat: '' };
   const editable = puedeEditar();
   const opcionesCat = Object.entries(CATS_VISTA).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('');
@@ -97,7 +99,7 @@ async function vistaMiembros(cont) {
       <select class="entrada" id="filtro-cat" style="max-width:220px"><option value="">Todas las categorías</option>${opcionesCat}</select>
       <span class="espacio"></span>
       <button class="btn chico" id="btn-csv-miembros">Exportar CSV</button>
-      ${editable ? '<button class="btn primario" id="btn-nuevo">+ Agregar miembro</button>' : ''}
+      ${editable ? '<button class="btn chico" id="btn-bajas" hidden></button><button class="btn primario" id="btn-nuevo">+ Agregar miembro</button>' : ''}
     </div>
     <div class="envoltorio-tabla"><table class="datos tabla-miembros"><thead><tr>
       <th>Rango</th><th data-ancho-min="150" data-sin-cortar>Nombre clon</th><th data-ancho-min="170" data-sin-cortar>Nombre Jedi</th><th>Icónico</th>
@@ -119,7 +121,7 @@ async function vistaMiembros(cont) {
       <td>${m.discord_id ? `<button class="copiar mono" data-copiar="${esc(m.discord_id)}" data-tipo="Discord ID" title="Copiar Discord ID">${esc(m.discord_id)}</button>` : '<span class="tenue">—</span>'}</td>
       ${veRango ? `<td>${puedoCambiarRango(m) ? `<button class="btn chico" data-rango-de="${m.id}" title="Ascender o cambiar el rango">⇅ Cambiar rango</button>` : ''}</td>` : ''}
       ${editable ? `<td class="acciones"><button class="btn chico" data-editar="${m.id}">Editar</button>
-        <button class="btn chico peligro" data-borrar="${m.id}">Borrar</button></td>` : ''}
+        <button class="btn chico peligro" data-borrar="${m.id}">Dar de baja</button></td>` : ''}
     </tr>`;
   }
 
@@ -134,6 +136,8 @@ async function vistaMiembros(cont) {
     $('#resumen-miembros').innerHTML = Object.entries(CATS_VISTA).map(([k, t]) =>
       `<div class="tarjeta tarjeta-link" data-cat="${k}"><div class="dato-grande">${miembros.filter(m => catVista(m) === k).length}</div>
        <div class="dato-etiqueta">${esc(t)}</div></div>`).join('');
+    const nBajas = todos.filter(m => !m.activo).length, bb = $('#btn-bajas');
+    if (bb) { bb.hidden = !nBajas; bb.textContent = `Dados de baja (${nBajas})`; }
     const lista = filtrados();
     if (!lista.length) {
       $('#cuerpo-miembros').innerHTML = `<tr><td colspan="${nCols}" class="vacio">${miembros.length ? 'Ningún miembro coincide con el filtro.' : 'Todavía no hay miembros cargados.'}</td></tr>`;
@@ -296,13 +300,49 @@ async function vistaMiembros(cont) {
     if (ed) formulario(miembros.find(m => m.id == ed.dataset.editar));
     if (bo) {
       const m = miembros.find(x => x.id == bo.dataset.borrar);
-      if (!await confirmar('Borrar miembro', `¿Borrar a ${m.grado} ${m.nombre}? También se borran TODOS sus registros de actividad. No se puede deshacer.`, 'Borrar')) return;
-      try { await api.borrarMiembro(m.id); miembros = miembros.filter(x => x.id !== m.id); pintar(); aviso('Miembro borrado.'); } catch (e) { fallo(e); }
+      if (!await confirmar('Dar de baja', `¿Dar de baja a ${m.grado} ${m.nombre}? Sale de la lista de miembros y de las planillas desde el mes que viene. `
+        + `En las planillas de este mes y de los anteriores sigue figurando con todos sus registros. Se puede reincorporar desde "Dados de baja".`, 'Dar de baja')) return;
+      try {
+        await api.darBajaMiembro(m.id, true);
+        todos = await api.listarMiembros(); miembros = deLaLista(todos); pintar(); aviso(`${m.nombre} quedó dado de baja.`);
+      } catch (e) { fallo(e); }
     }
   };
+
+  // Dados de baja: reincorporar, o (solo Administrador Web) borrar del todo
+  const mesBaja = f => { if (!f) return ''; const [a, me] = f.split('-').map(Number); const d = new Date(a, me - 2, 1); return `${MESES[d.getMonth()]} ${d.getFullYear()}`; };
+  function verBajas() {
+    const lista = ordenarMiembros(todos.filter(m => !m.activo));
+    if (!lista.length) return cerrarModal();
+    abrirModal('Dados de baja', `<p class="ayuda" style="margin-top:0">Siguen figurando en las planillas hasta el mes de su baja, con todos sus registros.</p>
+      <div class="envoltorio-tabla"><table class="datos"><thead><tr><th>Rango</th><th>Nombre</th><th>Última planilla</th><th></th></tr></thead><tbody>
+      ${lista.map(m => `<tr><td>${esc(m.grado) || '—'}</td><td><a class="link-perfil" href="#/perfil?id=${m.id}" data-cerrar-modal>${esc(m.nombre)}</a></td>
+        <td>${esc(mesBaja(m.baja_desde)) || '<span class="tenue">—</span>'}</td>
+        <td class="acciones"><button class="btn chico" data-reincorporar="${m.id}">Reincorporar</button>
+          ${esAdmin() ? `<button class="btn chico peligro" data-eliminar="${m.id}" title="Borra al miembro y TODOS sus registros">Eliminar</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`, c => {
+      c.onclick = async ev => {
+        if (ev.target.closest('[data-cerrar-modal]')) return cerrarModal();
+        const re = ev.target.closest('[data-reincorporar]'), el = ev.target.closest('[data-eliminar]');
+        const m = todos.find(x => x.id == (re || el)?.dataset[re ? 'reincorporar' : 'eliminar']);
+        if (!m) return;
+        try {
+          if (re) {
+            await api.darBajaMiembro(m.id, false); aviso(`${m.nombre} vuelve a figurar como miembro.`);
+          } else {
+            if (!await confirmar('Eliminar definitivamente', `¿Eliminar a ${m.grado} ${m.nombre} y TODOS sus registros de actividad e inactividad, de todos los meses? `
+              + 'Desaparece también de las planillas anteriores. No se puede deshacer.', 'Eliminar todo')) return verBajas();
+            await api.borrarMiembro(m.id); aviso('Miembro eliminado definitivamente.');
+          }
+          todos = await api.listarMiembros(); miembros = deLaLista(todos); pintar(); verBajas();
+        } catch (e) { fallo(e); }
+      };
+    });
+  }
+  $('#btn-bajas') && ($('#btn-bajas').onclick = verBajas);
   alSalir(cont, api.suscribir('miembros', async () => {
     if (!$('#modal-fondo').hidden) return;
-    try { todos = await api.listarMiembros(); miembros = ordenarMiembros(todos.filter(esDeLegion)); pintar(); } catch {}
+    try { todos = await api.listarMiembros(); miembros = deLaLista(todos); pintar(); } catch {}
   }));
   pintar();
 }

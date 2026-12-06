@@ -372,13 +372,16 @@ async function vistaRegistro(cat, cont) {
         if (prev.length) hoja.heredado = { anio: prev[0].anio, mes: prev[0].mes, ids: new Set(prev.map(r => r.miembro_id)) };
       }
     }
+    // Dados de baja: figuran hasta el mes anterior a su baja_desde (inclusive el mes en que se los dio de baja)
+    const vigente = m => m.activo || (!!m.baja_desde && m.baja_desde > rango[0]);
     const base = plantel.size
       ? miembros.filter(m => plantel.has(m.id) || conDatos.has(m.id))
-      : hoja.heredado ? miembros.filter(m => (hoja.heredado.ids.has(m.id) && m.activo) || conDatos.has(m.id))
+      : hoja.heredado ? miembros.filter(m => (hoja.heredado.ids.has(m.id) && vigente(m)) || conDatos.has(m.id))
       : config.plantel ? miembros.filter(m => conDatos.has(m.id))
-      : miembros.filter(m => (m.activo && config.incluye.includes(m.categoria) && (!config.filtro || config.filtro(m))) || conDatos.has(m.id));
+      : miembros.filter(m => (vigente(m) && config.incluye.includes(m.categoria) && (!config.filtro || config.filtro(m))) || conDatos.has(m.id));
     const hoyRef = new Date(), esActualOFuturo = !config.periodo && k.anio * 100 + k.mes >= hoyRef.getFullYear() * 100 + hoyRef.getMonth() + 1;
     hoja.filas = ordenarFilasRegistro(config, base.map(m => {
+      if (!m.activo && !esActualOFuturo && vigente(m)) m = { ...m, activo: true };   // en los meses en que todavía estaba, sin gris
       if (!plantel.has(m.id) || esActualOFuturo) return m;
       const [grado, elite] = plantel.get(m.id).split('/');
       return { ...m, grado: grado || m.grado, elite: elite || m.elite, activo: true };

@@ -115,6 +115,9 @@ function crearApiSupabase() {
     async listarCambiosNombre() { return ok(await sb.from('cambios_nombre').select('*').order('cambiado_en', { ascending: false }).limit(1000)); },
     // De SDO a SGTM: Subteniente en adelante · de STTE en adelante: Capitán en adelante
     async cambiarNombre(persona, nombre) { ok(await sb.rpc('cambiar_nombre', { p_persona: persona.id, p_nombre: nombre })); },
+    // Baja: deja de figurar desde el mes siguiente y conserva todos sus registros. Devuelve la fecha de baja.
+    async darBajaMiembro(id, baja = true) { return ok(await sb.rpc('dar_baja_miembro', { p_miembro: id, p_baja: !!baja })); },
+    // Borrar de verdad (con todos sus registros): solo Administrador Web
     async borrarMiembro(id) { ok(await sb.from('miembros').delete().eq('id', id)); },
 
     // hoja = { anio, mes, periodo }  (periodo = '' en los registros mensuales)
@@ -439,6 +442,11 @@ function crearApiDemo() {
       const db = leer(); exigirEdicion(db);
       if (m.id) { const i = db.miembros.findIndex(x => x.id == m.id); anotarNombre(db, db.miembros[i], m, false); db.miembros[i] = { ...db.miembros[i], ...m }; escribir(db); return db.miembros[i]; }
       const n = { ...m, id: id(db), creado_en: new Date().toISOString() }; db.miembros.push(n); escribir(db); return n;
+    },
+    async darBajaMiembro(mid, baja = true) {
+      const db = leer(); exigirEdicion(db); const m = db.miembros.find(x => x.id == mid); if (!m) throw new Error('No existe ese miembro.');
+      const h = new Date(), desde = baja ? `${h.getMonth() === 11 ? h.getFullYear() + 1 : h.getFullYear()}-${String(h.getMonth() === 11 ? 1 : h.getMonth() + 2).padStart(2, '0')}-01` : null;
+      Object.assign(m, { activo: !baja, baja_desde: desde, baja_en: baja ? h.toISOString() : null }); escribir(db); return desde;
     },
     async borrarMiembro(mid) {
       const db = leer(); exigirEdicion(db);
