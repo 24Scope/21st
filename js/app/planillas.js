@@ -514,6 +514,7 @@ async function vistaRegistro(cat, cont) {
         const v = c.valor(f);
         if (c.col === colTotal) { const n = numero(v);
           return `<td class="num v-total"><span class="barra-total"><span style="width:${Math.round(n / maxTotal * 100)}%"></span></span><b>${formatoNum(n)}</b></td>`; }
+        if (esBU && accesoBU(f, c.col.clave) === 'oculto') return `<td class="bu-na" title="No corresponde"></td>`;
         if (esBU && c.col.clave === 'advertencias') return celdaAdvertenciasBU(c, f, v);
         if (c.num) { const n = numero(v); return `<td class="num ${n ? '' : 'cero'}">${n ? formatoNum(n) : '–'}</td>`; }
         if (c.col.tipo === 'calculada') return `<td>${pastilla(v)}</td>`;
@@ -538,7 +539,7 @@ async function vistaRegistro(cat, cont) {
       };
       const claseFila = f => {
         const m = hoja.filas[f];
-        return [m.activo ? '' : 'inactivo', esBU ? 'bu-g-' + grupoRangoBU(m.grado) : '', esBU && valorCol(f, 'expulsion') === 'SI' ? 'bu-expulsar' : ''].filter(Boolean).join(' ');
+        return [m.activo ? '' : 'inactivo', esBU ? 'bu-g-' + grupoRangoBU(m.grado) : '', esBU && accesoBU(f, 'expulsion') !== 'oculto' && valorCol(f, 'expulsion') === 'SI' ? 'bu-expulsar' : ''].filter(Boolean).join(' ');
       };
       const filasHTML = grupos.map(g => {
         const fs = g.filas.filter(visible);
@@ -561,6 +562,7 @@ async function vistaRegistro(cat, cont) {
     async function guardarRapido(f, ci, valor) {
       const col = cols[ci], m = hoja.filas[f];
       if (celdaDe(f, ci)?.bloqueado) return aviso('Esta celda está bloqueada.', 'error');
+      if (accesoBU(f, col.clave) !== 'editar') return aviso('No podés cargar esta celda.', 'error');
       const k = clave(m.id, col.clave), previo = hoja.celdas.get(k);
       hoja.celdas.set(k, { ...(previo || {}), ...base(f, ci), valor: valor === '' ? null : valor });
       recalcular(f); pintarTabla();
@@ -586,11 +588,20 @@ async function vistaRegistro(cat, cont) {
     };
   }
 
+  // BU: Comandancia no lleva Act. check, Inactividad, Advertencias ni Expulsión; las Advertencias y la Expulsión
+  // de Subteniente para arriba solo las ven y las cargan los Comandantes
+  function accesoBU(f, claveCol) {
+    if (!CELDAS_RAPIDAS_BU.includes(claveCol) && claveCol !== 'advertencias') return editaRapido ? 'editar' : 'ver';
+    const g = grupoRangoBU(hoja.filas[f].grado);
+    if (g === 'cmd') return 'oculto';
+    if (['advertencias', 'expulsion'].includes(claveCol) && g === 'ofi' && !(miRango() >= 6 || esAdmin())) return 'oculto';
+    return editaRapido ? 'editar' : 'ver';
+  }
   const valorCol = (f, claveCol) => { const ci = cols.findIndex(c => c.clave === claveCol); return ci < 0 ? '' : String(textoCelda(f, ci) || '').toUpperCase(); };
   function celdaRapidaBU(c, f, v, ins) {
     const val = String(v || '').toUpperCase(), bloq = celdaDe(f, c.ci)?.bloqueado;
     const clase = val === 'SI' ? (c.col.clave === 'act_check' ? 'si' : 'alerta') : val === 'NO' ? (c.col.clave === 'act_check' ? 'no' : 'neutro') : '';
-    if (!editaRapido || bloq) return `<td class="v-texto bu-celda">${ins}${val ? `<span class="bu-pill ${clase}">${esc(val === 'SI' ? 'Sí' : val === 'NO' ? 'No' : v)}</span>` : (ins ? '' : '<span class="tenue">—</span>')}${bloq && editaRapido ? ' <span title="Celda bloqueada">🔒</span>' : ''}</td>`;
+    if (accesoBU(f, c.col.clave) !== 'editar' || bloq) return `<td class="v-texto bu-celda">${ins}${val ? `<span class="bu-pill ${clase}">${esc(val === 'SI' ? 'Sí' : val === 'NO' ? 'No' : v)}</span>` : (ins ? '' : '<span class="tenue">—</span>')}${bloq && editaRapido ? ' <span title="Celda bloqueada">🔒</span>' : ''}</td>`;
     const ops = ['', 'SI', 'NO', ...(val && !['SI', 'NO'].includes(val) ? [v] : [])];
     return `<td class="v-texto bu-celda">${ins}<select class="bu-sel ${clase}" data-qf="${f}" data-qc="${c.ci}" aria-label="${esc(c.col.nombre)} de ${esc(hoja.filas[f].nombre)}">
       ${ops.map(o => `<option value="${esc(o)}" ${String(o).toUpperCase() === val ? 'selected' : ''}>${o === '' ? '—' : o === 'SI' ? 'Sí' : o === 'NO' ? 'No' : esc(o)}</option>`).join('')}</select></td>`;
@@ -598,7 +609,7 @@ async function vistaRegistro(cat, cont) {
   function celdaAdvertenciasBU(c, f, v) {
     const n = numero(v), bloq = celdaDe(f, c.ci)?.bloqueado;
     const num = `<b class="bu-adv-n ${n ? 'con' : ''}">${n ? '⚠ ' + formatoNum(n) : '0'}</b>`;
-    if (!editaRapido || bloq) return `<td class="num">${n ? num : '<span class="tenue">–</span>'}</td>`;
+    if (accesoBU(f, c.col.clave) !== 'editar' || bloq) return `<td class="num">${n ? num : '<span class="tenue">–</span>'}</td>`;
     return `<td class="num"><span class="bu-stepper"><button type="button" data-adv="-1" data-qf="${f}" data-qc="${c.ci}" ${n ? '' : 'disabled'} title="Quitar una advertencia">−</button>${num}<button type="button" data-adv="1" data-qf="${f}" data-qc="${c.ci}" title="Sumar una advertencia">+</button></span></td>`;
   }
   // Miembros actuales de la BU (siempre los del mes en curso)

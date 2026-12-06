@@ -166,18 +166,18 @@ function mostrarEspera(perfil) {
   $('#app').hidden = true;
   $('#pantalla-acceso').hidden = true;
   $('#pantalla-espera').hidden = false;
-  const baja = perfil.estado === 'baja';
+  const baja = perfil.estado === 'suspendida';
   const rechazada = perfil.estado === 'rechazada';
   const discord = !baja && !rechazada && perfil.sinDiscord, vieja = discord && perfil.estado === 'aprobada';
   const datos = !baja && !discord && (perfil.estado === 'datos' || corrigiendoDatos);
   $('#espera-icono').textContent = rechazada || baja ? '✕' : discord ? '🔗' : datos ? '✎' : '⏳';
-  $('#espera-titulo').textContent = baja ? 'Cuenta dada de baja' : rechazada ? 'Cuenta no aprobada' : vieja ? 'Actualización del panel: vinculá tu Discord'
+  $('#espera-titulo').textContent = baja ? 'Tu cuenta está suspendida' : rechazada ? 'Cuenta no aprobada' : vieja ? 'Actualización del panel: vinculá tu Discord'
     : discord ? 'Vinculá tu Discord' : datos ? 'Completá tus datos de la legión' : 'Cuenta pendiente de aprobación';
   $('#espera-texto').textContent = vieja
     ? 'Ahora las cuentas se confirman con Discord. Para seguir usando el panel, vinculá tu cuenta de Discord. Cuando quede vinculada vas a entrar siempre con Discord, y tu mail y tu contraseña se borran del panel porque ya no hacen falta.'
     : discord ? 'Para pedir acceso al panel, primero vinculá tu cuenta de Discord: así un administrador puede confirmar quién sos.'
     : baja
-    ? 'Tu miembro figura como inactivo en la legión, así que la cuenta no puede entrar al panel. Si volviste, pedile a un comandante que te reactive.'
+    ? 'El Administrador Web suspendió tu cuenta, así que por ahora no podés entrar al panel. Si creés que es un error, hablá con el Administrador Web.'
     : rechazada
     ? 'Un administrador no aprobó esta cuenta. Si creés que es un error, hablá con un administrador de la legión.'
     : datos ? 'Antes de pedir acceso al panel, declará tus datos in-game. Con esto un administrador te identifica y aprueba tu cuenta.'

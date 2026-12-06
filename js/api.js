@@ -33,11 +33,8 @@ function crearApiSupabase() {
   async function perfilDe(user) {
     if (!user) return null;
     const p = ok(await sb.from('perfiles').select('*').eq('id', user.id).maybeSingle());
-    // Miembro dado de baja (inactivo): no entra al panel, salvo Administrador Web
-    if (p && p.estado === 'aprobada' && p.miembro_id && p.rango < 8) {
-      const { data: baja } = await sb.rpc('cuenta_de_baja');
-      if (baja) p.estado = 'baja';
-    }
+    // Cuenta suspendida por el Administrador Web: no entra al panel (al Administrador Web nunca se lo suspende)
+    if (p && p.suspendida && p.rango < 8) p.estado = 'suspendida';
     let r = p || { id: user.id, nombre: user.email, email: user.email, rango: 1, estado: 'pendiente' };
     // Si ya autorizó Discord pero el perfil todavía no lo tiene, se guarda (y recién ahí se borra el mail)
     if (p && !p.discord_id) {
@@ -304,6 +301,7 @@ function crearApiSupabase() {
       return ok(await sb.rpc('aprobar_cuenta', { p_perfil: perfilId, p_miembro: miembro_id || null, p_grado: grado, p_elite: elite || '' }));
     },
     async cambiarEstadoCuenta(perfilId, estado) { ok(await sb.from('perfiles').update({ estado }).eq('id', perfilId)); },
+    async suspenderCuenta(perfilId, suspender) { ok(await sb.rpc('suspender_cuenta', { p_perfil: perfilId, p_suspender: !!suspender })); },
     async completarDatosCuenta(d) {
       return ok(await sb.rpc('completar_datos_cuenta', { p_grado: d.grado, p_clon: d.clon, p_jedi: d.jedi, p_steam: d.steam }));
     },
@@ -352,7 +350,10 @@ function crearApiDemo() {
   }
   const perfil = u => u && ({ id: u.id, nombre: u.nombre, email: u.email, rango: u.rango, rango_manual: !!u.rango_manual || u.rango >= 8, creado_en: u.creado_en, miembro_id: u.miembro_id || null,
     estado: u.estado || 'aprobada', decl_grado: u.decl_grado || null, decl_clon: u.decl_clon || null, decl_jedi: u.decl_jedi || null, decl_discord: u.decl_discord || null, decl_steam: u.decl_steam || null,
-    discord_id: u.discord_id || null, discord_usuario: u.discord_usuario || null, discord_nombre: u.discord_nombre || null, discord_avatar: u.discord_avatar || null });
+    discord_id: u.discord_id || null, discord_usuario: u.discord_usuario || null, discord_nombre: u.discord_nombre || null, discord_avatar: u.discord_avatar || null,
+    suspendida: !!u.suspendida, suspendida_en: u.suspendida_en || null });
+  // La sesión de una cuenta suspendida no entra al panel (igual que en la base)
+  const perfilSesion = u => { const p = perfil(u); if (p && p.suspendida && p.rango < 8) p.estado = 'suspendida'; return p; };
   const anotarNombre = (db, antes, d, tropa) => {
     if (!d.nombre || d.nombre === antes.nombre) return;
     d.nombres_anteriores = [antes.nombre, ...(antes.nombres_anteriores || []).filter(x => x !== antes.nombre && x !== d.nombre)].slice(0, 2);
@@ -375,20 +376,20 @@ function crearApiDemo() {
         rango: db.usuarios.length ? 0 : 8, estado: db.usuarios.length ? 'datos' : 'aprobada', creado_en: new Date().toISOString() };
       db.usuarios.push(u); escribir(db);
       try { localStorage.setItem(SESION, u.id); } catch {}
-      return perfil(u);
+      return perfilSesion(u);
     },
     async entrar(email, pass) {
       await espera(); const db = leer();
       const u = db.usuarios.find(u => u.email === email.trim().toLowerCase() && u.pass === pass);
       if (!u) throw new Error('Email o contraseña incorrectos.');
       try { localStorage.setItem(SESION, u.id); } catch {}
-      return perfil(u);
+      return perfilSesion(u);
     },
     async salir() { try { localStorage.removeItem(SESION); } catch {} },
     async salirDeTodos() { try { localStorage.removeItem(SESION); } catch {} },
     async enviarCodigoSeguridad() {},
     async cambiarContrasena() { throw new Error('En el modo demo no se puede cambiar la contraseña.'); },
-    async sesionActual() { return perfil(usuarioActual(leer())); },
+    async sesionActual() { return perfilSesion(usuarioActual(leer())); },
 
     async listarPerfiles() { return leer().usuarios.map(perfil); },
     async cambiarRango(uid, rango) {
@@ -640,6 +641,11 @@ function crearApiDemo() {
       if (!esDeLegion(m)) throw new Error('Solo se aprueban cuentas de élites o de Sargento para arriba.');
       Object.assign(u, { estado: 'aprobada', miembro_id: m.id, rango: rangoWebDe(m.grado, m.elite) }); escribir(db);
       return perfil(u);
+    },
+    async suspenderCuenta(uid, suspender) {
+      const db = leer(), u = db.usuarios.find(x => x.id === uid); if (!u) throw new Error('La cuenta no existe.');
+      if (suspender && u.rango >= 8) throw new Error('No se puede suspender a un Administrador Web.');
+      u.suspendida = !!suspender; u.suspendida_en = suspender ? new Date().toISOString() : null; escribir(db);
     },
     async cambiarEstadoCuenta(uid, estado) {
       const db = leer(); exigirAdmin(db); db.usuarios.find(u => u.id == uid).estado = estado; escribir(db);

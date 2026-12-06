@@ -106,7 +106,7 @@ async function vistaMiembros(cont) {
     <p class="ayuda">Clic en un SteamID o Discord para copiarlo · el SteamID64 abre el perfil de Steam · dentro de cada categoría se ordena por rango.</p>`;
 
   function filaHTML(m) {
-    return `<tr class="${m.activo ? '' : 'fila-inactiva'}" data-mid="${m.id}" data-rango="${esc(normRango(m.grado))}">
+    return `<tr data-mid="${m.id}" data-rango="${esc(normRango(m.grado))}">
       <td>${esEliteSinSGT(m) ? '<span class="tenue">—</span>' : `<strong>${esc(m.grado) || '—'}</strong>`}</td>
       <td><a class="link-perfil" href="#/perfil?id=${m.id}"><strong>${esc(m.nombre)}</strong></a>${m.notas ? ` <span class="nota" title="${esc(m.notas)}">ⓘ</span>` : ''}</td>
       <td>${esc(m.nombre_jedi) || '<span class="tenue">—</span>'}</td>
@@ -132,8 +132,8 @@ async function vistaMiembros(cont) {
 
   function pintar() {
     $('#resumen-miembros').innerHTML = Object.entries(CATS_VISTA).map(([k, t]) =>
-      `<div class="tarjeta tarjeta-link" data-cat="${k}"><div class="dato-grande">${miembros.filter(m => catVista(m) === k && m.activo).length}</div>
-       <div class="dato-etiqueta">${esc(t)} activos</div></div>`).join('');
+      `<div class="tarjeta tarjeta-link" data-cat="${k}"><div class="dato-grande">${miembros.filter(m => catVista(m) === k).length}</div>
+       <div class="dato-etiqueta">${esc(t)}</div></div>`).join('');
     const lista = filtrados();
     if (!lista.length) {
       $('#cuerpo-miembros').innerHTML = `<tr><td colspan="${nCols}" class="vacio">${miembros.length ? 'Ningún miembro coincide con el filtro.' : 'Todavía no hay miembros cargados.'}</td></tr>`;
@@ -197,8 +197,6 @@ async function vistaMiembros(cont) {
         </div>
         <p class="ayuda" id="aviso-steam" style="margin:-6px 0 12px">Completá uno de los dos y el otro se calcula solo.</p>
         <label class="campo"><span>Notas</span><textarea name="notas" maxlength="500">${esc(m.notas)}</textarea></label>
-        <label class="interruptor" style="margin-bottom:16px"><input type="checkbox" name="activo" ${m.activo ? 'checked' : ''}>
-          <span>Activo<br><small style="color:var(--texto-3)">Los inactivos no aparecen en las tablas, salvo en los meses donde tengan datos.</small></span></label>
         <div class="modal-pie"><button type="button" class="btn" data-cancelar>Cancelar</button><button class="btn primario">Guardar</button></div>
       </form>`, c => {
       const f = $('#form-miembro', c);
@@ -228,7 +226,7 @@ async function vistaMiembros(cont) {
             nombre_jedi: f.nombre_jedi.value.trim(),
             nombre_iconico: f.nombre_iconico.value || 'No', elite: f.elite.value, discord_id: did,
             steam_id: sid, steam_id64: s64, fecha_ingreso: f.fecha_ingreso.value || null,
-            notas: f.notas.value.trim(), activo: f.activo.checked });
+            notas: f.notas.value.trim(), activo: true });
           todos = m.id ? todos.map(x => x.id === g.id ? g : x) : [...todos, g];
           miembros = ordenarMiembros(todos.filter(esDeLegion));
           cerrarModal(); pintar(); aviso('Miembro guardado.');
@@ -239,10 +237,9 @@ async function vistaMiembros(cont) {
 
   function exportarCSV() {
     const enc = ['Rango', 'Nombre clon', 'Nombre Jedi', 'Icónico', 'Categoría', 'Élite', 'BU',
-      'SteamID', 'SteamID64', 'Discord', 'Estado', 'Notas'];
+      'SteamID', 'SteamID64', 'Discord', 'Notas'];
     const filas = filtrados().map(m => [esEliteSinSGT(m) ? '' : m.grado, m.nombre, m.nombre_jedi, tieneIconico(m) ? m.nombre_iconico : 'No',
-      CATS_VISTA[catVista(m)] || tituloCat(m.categoria), ELITES[m.elite] ? m.elite : 'No', idsBU.has(m.id) ? 'BU' : 'No', m.steam_id, m.steam_id64, m.discord_id,
-      m.activo ? 'Activo' : 'Inactivo', m.notas]);
+      CATS_VISTA[catVista(m)] || tituloCat(m.categoria), ELITES[m.elite] ? m.elite : 'No', idsBU.has(m.id) ? 'BU' : 'No', m.steam_id, m.steam_id64, m.discord_id, m.notas]);
     // El ="..." evita que Excel convierta SteamID64 y Discord ID en notación científica
     descargar('miembros_legion.csv', [enc, ...filas].map((r, n) => r.map((v, i) => n && (i === 7 || i === 8) && v ? `="${v}"` : celdaCSV(v)).join(';')).join('\r\n'));
   }
@@ -299,7 +296,7 @@ async function vistaMiembros(cont) {
     if (ed) formulario(miembros.find(m => m.id == ed.dataset.editar));
     if (bo) {
       const m = miembros.find(x => x.id == bo.dataset.borrar);
-      if (!await confirmar('Borrar miembro', `¿Borrar a ${m.grado} ${m.nombre}? También se borran TODOS sus registros de actividad. Si solo dejó la legión, mejor marcalo como inactivo.`, 'Borrar')) return;
+      if (!await confirmar('Borrar miembro', `¿Borrar a ${m.grado} ${m.nombre}? También se borran TODOS sus registros de actividad. No se puede deshacer.`, 'Borrar')) return;
       try { await api.borrarMiembro(m.id); miembros = miembros.filter(x => x.id !== m.id); pintar(); aviso('Miembro borrado.'); } catch (e) { fallo(e); }
     }
   };

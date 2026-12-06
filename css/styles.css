@@ -1610,3 +1610,11 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 /* La columna del nombre queda fija al deslizar la tabla hacia los costados */
 .tabla-vista td.v-nombre, .tabla-vista thead th:first-child, .tabla-vista tfoot td:first-child { position: sticky; left: 0; z-index: 1; background: var(--superficie); }
 .tabla-vista thead th:first-child { z-index: 2; }
+
+/* ===== Usuarios: cuentas suspendidas (v120) ===== */
+.usr-suspendida td { background: color-mix(in srgb, #ef4444 7%, transparent); }
+.usr-suspendida .avatar { filter: grayscale(1); opacity: .7; }
+.etiqueta.usr-etq-susp { margin-left: 8px; background: color-mix(in srgb, #ef4444 18%, transparent); color: #fca5a5; border-color: color-mix(in srgb, #ef4444 45%, transparent); }
+.usr-acciones { white-space: nowrap; }
+.usr-acciones .btn + .btn { margin-left: 6px; }
+.tabla-vista td.bu-na { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.025) 6px 12px); }

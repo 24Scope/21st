@@ -47,7 +47,8 @@ async function vistaUsuarios(cont) {
   });
   const pedida = estado.params?.get('ver');
   let pestana = ['cuentas', 'pendientes', 'datos', 'rechazadas'].includes(pedida) ? pedida : (grupos().pendientes.length ? 'pendientes' : 'cuentas');
-  let filtro = { texto: '', sinDiscord: estado.params?.get('filtro') === 'sindiscord' };
+  let filtro = { texto: '', sinDiscord: estado.params?.get('filtro') === 'sindiscord', suspendidas: estado.params?.get('filtro') === 'suspendidas' };
+  const suspendible = p => p.id !== estado.perfil.id && p.rango < RANGO_ADMIN;
 
   cont.innerHTML = `
     <div class="usr-resumen" id="usr-resumen"></div>
@@ -56,12 +57,13 @@ async function vistaUsuarios(cont) {
 
   /* ---------- resumen y pestañas */
   function pintarResumen() {
-    const g = grupos(), sinDc = g.cuentas.filter(p => !p.discord_id).length;
+    const g = grupos(), sinDc = g.cuentas.filter(p => !p.discord_id).length, susp = g.cuentas.filter(p => p.suspendida).length;
     const tile = (n, txt, ver, clase = '', extra = '') => `<a class="usr-tile ${clase}" href="#/usuarios?ver=${ver}${extra}"><span class="usr-tile-n">${n}</span><span class="usr-tile-t">${txt}</span></a>`;
     $('#usr-resumen').innerHTML =
       tile(g.cuentas.length, 'Cuentas activas', 'cuentas')
       + tile(g.pendientes.length, 'Esperando aprobación', 'pendientes', g.pendientes.length ? 'alerta' : '')
       + tile(sinDc, 'Sin Discord vinculado', 'cuentas', sinDc ? 'amarillo' : '', '&filtro=sindiscord')
+      + (susp ? tile(susp, 'Suspendidas', 'cuentas', 'alerta', '&filtro=suspendidas') : '')
       + tile(g.datos.length, 'Completando sus datos', 'datos')
       + tile(g.rechazadas.length, 'Rechazadas', 'rechazadas');
     const tab = (id, txt, n) => `<a href="#/usuarios?ver=${id}" class="${pestana === id ? 'activa' : ''}">${txt} <span class="etiqueta ${id === 'pendientes' && n ? 'admin' : ''}">${n}</span></a>`;
@@ -101,6 +103,7 @@ async function vistaUsuarios(cont) {
       <div class="usr-barra">
         <input class="entrada" id="usr-buscar" type="search" placeholder="Buscar por nombre, Discord o miembro…" value="${esc(filtro.texto)}">
         <label class="usr-check"><input type="checkbox" id="usr-sindc" ${filtro.sinDiscord ? 'checked' : ''}> Solo las que no vincularon Discord</label>
+        <label class="usr-check"><input type="checkbox" id="usr-susp" ${filtro.suspendidas ? 'checked' : ''}> Solo suspendidas</label>
       </div>
       <div class="envoltorio-tabla"><table class="datos usr-tabla"><thead><tr><th data-ancho-min="230" data-sin-cortar>Cuenta</th><th>Rango web</th><th>Rango militar</th><th>Miembro vinculado</th><th>Registrada</th><th></th></tr></thead>
       <tbody id="cuerpo-usuarios"></tbody></table></div>
@@ -110,19 +113,21 @@ async function vistaUsuarios(cont) {
           <li>Cada cuenta va vinculada a su miembro de la legión (élites y de Sargento para arriba). Un miembro solo puede tener una cuenta.</li>
           <li>El <strong>rango web</strong> es automático: sale del rango militar y cambia solo cuando asciende. Si le fijás uno a mano, queda fijo; para volver a lo automático elegí "Automático".</li>
           <li>El <strong>rango militar</strong> que cambies acá es el de su ficha en Miembros de la legión.</li>
-          <li>Si un miembro pasa a inactivo, su cuenta deja de poder entrar.</li>
+          <li><strong>Suspender</strong> le saca a la cuenta el acceso a todo el panel: al entrar le aparece que su cuenta está suspendida. Su miembro sigue en la legión y en las planillas. Con <strong>Reactivar</strong> vuelve a entrar como antes.</li>
           <li>Las cuentas que dicen <strong>Falta vincular Discord</strong> son de antes del cambio: la próxima vez que entren, el panel les pide vincularlo y recién ahí se borra su mail.</li>
           <li>Borrar una cuenta no borra al miembro de la legión: queda sin cuenta.</li>
         </ul>
       </details>`;
     $('#usr-buscar', c).oninput = ev => { filtro.texto = ev.target.value; pintarCuentas(); };
     $('#usr-sindc', c).onchange = ev => { ev.stopPropagation(); filtro.sinDiscord = ev.target.checked; pintarCuentas(); };
+    $('#usr-susp', c).onchange = ev => { ev.stopPropagation(); filtro.suspendidas = ev.target.checked; pintarCuentas(); };
   }
   function pintarCuentas() {
     const n = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const q = n(filtro.texto.trim());
     const lista = grupos().cuentas
       .filter(p => !filtro.sinDiscord || !p.discord_id)
+      .filter(p => !filtro.suspendidas || p.suspendida)
       .filter(p => {
         if (!q) return true;
         const m = p.miembro_id && miembros.find(x => x.id === p.miembro_id);
@@ -130,13 +135,16 @@ async function vistaUsuarios(cont) {
       })
       .sort((a, b) => (b.rango - a.rango) || String(a.nombre).localeCompare(String(b.nombre)));
     $('#usr-sin-resultados').hidden = !!lista.length;
-    $('#cuerpo-usuarios').innerHTML = lista.map(p => `<tr>
-      <td>${celdaCuenta(p, p.id === estado.perfil.id)}</td>
+    $('#cuerpo-usuarios').innerHTML = lista.map(p => `<tr class="${p.suspendida ? 'usr-suspendida' : ''}">
+      <td>${celdaCuenta(p, p.id === estado.perfil.id)}${p.suspendida ? `<span class="etiqueta usr-etq-susp" title="${p.suspendida_en ? 'Desde el ' + esc(fechaLarga(p.suspendida_en)) : ''}">⛔ Suspendida</span>` : ''}</td>
       <td><select class="entrada" style="height:32px;max-width:220px" data-rango="${p.id}">${opciones(p)}</select></td>
       <td>${p.miembro_id ? `<select class="entrada" style="height:32px;max-width:110px" data-grado="${p.id}">${opcionesGrado(p)}</select>` : '<span class="tenue">—</span>'}</td>
       <td><select class="entrada" style="height:32px;max-width:240px" data-miembro="${p.id}">${opcionesMiembro(p)}</select></td>
       <td style="color:var(--texto-2)" title="${esc(fechaLarga(p.creado_en))}">${p.creado_en ? new Date(p.creado_en).toLocaleDateString('es-AR') : ''}</td>
-      <td>${p.id === estado.perfil.id ? '' : `<button class="btn chico peligro" data-borrar-cuenta="${p.id}" title="Borrar la cuenta">Borrar</button>`}</td></tr>`).join('');
+      <td class="usr-acciones">${suspendible(p) ? (p.suspendida
+          ? `<button class="btn chico" data-suspender="${p.id}" data-valor="0" title="Devolverle el acceso al panel">Reactivar</button>`
+          : `<button class="btn chico" data-suspender="${p.id}" data-valor="1" title="Sacarle el acceso a todo el panel">Suspender</button>`) : ''}
+        ${p.id === estado.perfil.id ? '' : `<button class="btn chico peligro" data-borrar-cuenta="${p.id}" title="Borrar la cuenta">Borrar</button>`}</td></tr>`).join('');
   }
   async function cambioEnTabla(sel) {
     if (sel.dataset.miembro) {
@@ -324,6 +332,18 @@ async function vistaUsuarios(cont) {
     caja.outerHTML = tarjetaPendiente(p);
   };
   cuerpo.onclick = async ev => {
+    const su = ev.target.closest('[data-suspender]');
+    if (su) {
+      const p = perfiles.find(x => String(x.id) === su.dataset.suspender), suspender = su.dataset.valor === '1';
+      if (suspender && !await confirmar('Suspender cuenta', `¿Suspender la cuenta de ${p.nombre} (${cuentaTxt(p)})? Pierde el acceso a todo el panel y al entrar le va a aparecer que su cuenta está suspendida. Su miembro sigue en la legión y en las planillas. La podés reactivar cuando quieras.`, 'Suspender')) return;
+      su.disabled = true;
+      try {
+        await api.suspenderCuenta(p.id, suspender);
+        p.suspendida = suspender; p.suspendida_en = suspender ? new Date().toISOString() : null;
+        aviso(suspender ? `Cuenta de ${p.nombre} suspendida.` : `Cuenta de ${p.nombre} reactivada.`); pintar();
+      } catch (e) { fallo(e); su.disabled = false; }
+      return;
+    }
     const bc = ev.target.closest('[data-borrar-cuenta]');
     if (bc) return borrarCuenta(perfiles.find(x => String(x.id) === bc.dataset.borrarCuenta));
     const bp = ev.target.closest('[data-borrar-pend]');

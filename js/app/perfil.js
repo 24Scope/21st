@@ -151,7 +151,7 @@ async function vistaPerfil(cont) {
           ${tieneIconico(m) ? `<span class="etiqueta admin" title="Nombre icónico">${esc(m.nombre_iconico)}</span>` : ''}
           ${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : ''}
           ${idsBU.has(m.id) ? '<span class="etiqueta bu" title="Miembro de la Blackout Unit">BU</span>' : ''}
-          ${m.activo === false ? '<span class="etiqueta">De baja</span>' : ''}</h2>
+</h2>
         <div class="perfil-meta">
           ${dato('Discord', m.discord_id ? `<span class="mono">${esc(m.discord_id)}</span>` : '')}
           ${dato('Ingreso', ingreso ? ingreso.toLocaleDateString('es-AR') : '', ingreso ? `<small>${esc(antiguedad(ingreso))}</small>` : '')}
