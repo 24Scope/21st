@@ -1,4 +1,4 @@
-/* Panel de control 21st — Herramienta de debrief
+/* Panel de control 21st — Herramienta de Debrief
    Arma el informe de debrief (el que reconoce la Herramienta de ascensos) para pegarlo en el canal de felicitaciones.
    No guarda nada en la base: solo genera el texto, lo copia y lleva al canal. El borrador queda en este navegador. */
 
@@ -47,7 +47,7 @@ async function vistaDebrief(cont) {
   cont.innerHTML = `
     <div class="formu-pagina"><section class="tarjeta formu-tarjeta">
       <header class="nom-cabecera"><span class="nom-icono">${iconoMenu('debrief')}</span>
-        <div><h2>Herramienta de debrief</h2><p>Armá el informe, copialo y pegalo en el canal de felicitaciones. No se guarda en la web.</p></div></header>
+        <div><h2>Herramienta de Debrief</h2><p>Armá el informe, copialo y pegalo en el canal de felicitaciones. No se guarda en la web.</p></div></header>
       <form id="form-deb">
         <div class="campo"><span>¿Qué actividad fue?</span>
           <div class="tipos-act" id="deb-tipos" role="radiogroup" aria-label="Tipo de actividad">${TIPOS_DEBRIEF.map(t =>
