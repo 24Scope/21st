@@ -76,7 +76,7 @@ const catVista = m => esEliteSinSGT(m) ? 'elites' : m.categoria;
 const CATS_VISTA = { ...Object.fromEntries(Object.entries(CATEGORIAS_MIEMBRO).filter(([k, c]) => !c.oculta).map(([k, c]) => [k, c.titulo])), elites: 'Élites' };
 
 async function vistaMiembros(cont) {
-  let todos = await api.listarMiembros();
+  let [todos, idsBU] = await Promise.all([api.listarMiembros(), idsBUActual()]);
   let miembros = ordenarMiembros(todos.filter(esDeLegion));
   const filtro = { texto: '', cat: '' };
   const editable = puedeEditar();
@@ -88,7 +88,7 @@ async function vistaMiembros(cont) {
   const veRango = miRango >= 6;
   const esCMD = g => categoriaDeRango(g) === 'comandantes';
   const puedoCambiarRango = m => veRango && (m.id !== estado.perfil.miembro_id || miRango >= 8) && (miRango >= 7 || !esCMD(m.grado));
-  const nCols = 8 + (editable ? 1 : 0) + (veRango ? 1 : 0);
+  const nCols = 9 + (editable ? 1 : 0) + (veRango ? 1 : 0);
 
   cont.innerHTML = `
     <div class="rejilla" id="resumen-miembros" style="margin-bottom:18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"></div>
@@ -101,7 +101,7 @@ async function vistaMiembros(cont) {
     </div>
     <div class="envoltorio-tabla"><table class="datos tabla-miembros"><thead><tr>
       <th>Rango</th><th data-ancho-min="150" data-sin-cortar>Nombre clon</th><th data-ancho-min="170" data-sin-cortar>Nombre Jedi</th><th>Icónico</th>
-      <th>Categoría</th><th>Élite</th><th>SteamID</th><th>Discord</th>${veRango ? '<th>Rango</th>' : ''}${editable ? '<th></th>' : ''}
+      <th>Categoría</th><th>Élite</th><th>BU</th><th>SteamID</th><th>Discord</th>${veRango ? '<th>Rango</th>' : ''}${editable ? '<th></th>' : ''}
     </tr></thead><tbody id="cuerpo-miembros"></tbody></table></div>
     <p class="ayuda">Clic en un SteamID o Discord para copiarlo · el SteamID64 abre el perfil de Steam · dentro de cada categoría se ordena por rango.</p>`;
 
@@ -113,6 +113,7 @@ async function vistaMiembros(cont) {
       <td>${tieneIconico(m) ? `<span class="etiqueta admin">${esc(m.nombre_iconico)}</span>` : '<span class="tenue">No</span>'}</td>
       <td>${esc(CATS_VISTA[catVista(m)] || tituloCat(m.categoria))}</td>
       <td>${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : '<span class="tenue">No</span>'}</td>
+      <td>${idsBU.has(m.id) ? '<span class="etiqueta bu" title="Miembro de la Blackout Unit">BU</span>' : '<span class="tenue">No</span>'}</td>
       <td class="steam">${m.steam_id ? `<button class="copiar mono" data-copiar="${esc(m.steam_id)}" data-tipo="SteamID" title="Copiar SteamID">${esc(m.steam_id)}</button>` : '<span class="tenue">—</span>'}
         ${m.steam_id64 ? `<a class="sub mono" href="https://steamcommunity.com/profiles/${esc(m.steam_id64)}" target="_blank" rel="noopener noreferrer">${esc(m.steam_id64)}</a>` : ''}</td>
       <td>${m.discord_id ? `<button class="copiar mono" data-copiar="${esc(m.discord_id)}" data-tipo="Discord ID" title="Copiar Discord ID">${esc(m.discord_id)}</button>` : '<span class="tenue">—</span>'}</td>
@@ -125,7 +126,7 @@ async function vistaMiembros(cont) {
   function filtrados() {
     const t = filtro.texto.trim().toLowerCase();
     return miembros.filter(m => (!filtro.cat || catVista(m) === filtro.cat) && (!t ||
-      [m.nombre, m.grado, m.nombre_jedi, m.nombre_iconico, m.elite, ELITES[m.elite], m.discord_id, m.steam_id, m.steam_id64]
+      [m.nombre, m.grado, m.nombre_jedi, m.nombre_iconico, m.elite, ELITES[m.elite], m.discord_id, m.steam_id, m.steam_id64, idsBU.has(m.id) ? 'BU' : '']
         .some(v => String(v || '').toLowerCase().includes(t))));
   }
 
@@ -237,10 +238,10 @@ async function vistaMiembros(cont) {
   }
 
   function exportarCSV() {
-    const enc = ['Rango', 'Nombre clon', 'Nombre Jedi', 'Icónico', 'Categoría', 'Élite',
+    const enc = ['Rango', 'Nombre clon', 'Nombre Jedi', 'Icónico', 'Categoría', 'Élite', 'BU',
       'SteamID', 'SteamID64', 'Discord', 'Estado', 'Notas'];
     const filas = filtrados().map(m => [esEliteSinSGT(m) ? '' : m.grado, m.nombre, m.nombre_jedi, tieneIconico(m) ? m.nombre_iconico : 'No',
-      CATS_VISTA[catVista(m)] || tituloCat(m.categoria), ELITES[m.elite] ? m.elite : 'No', m.steam_id, m.steam_id64, m.discord_id,
+      CATS_VISTA[catVista(m)] || tituloCat(m.categoria), ELITES[m.elite] ? m.elite : 'No', idsBU.has(m.id) ? 'BU' : 'No', m.steam_id, m.steam_id64, m.discord_id,
       m.activo ? 'Activo' : 'Inactivo', m.notas]);
     // El ="..." evita que Excel convierta SteamID64 y Discord ID en notación científica
     descargar('miembros_legion.csv', [enc, ...filas].map((r, n) => r.map((v, i) => n && (i === 7 || i === 8) && v ? `="${v}"` : celdaCSV(v)).join(';')).join('\r\n'));

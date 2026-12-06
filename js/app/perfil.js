@@ -146,10 +146,11 @@ async function vistaPerfil(cont) {
     <section class="perfil-hero tarjeta">
       <div class="perfil-avatar con-retrato ${retratoDe(m, idsBU).tipo}" id="perfil-retrato">${imgRetrato(m, idsBU)}</div>
       <div class="perfil-principal">
-        <div class="perfil-sobre">${esc(tituloCat(m.categoria))}${ELITES[m.elite] ? ` · ${esc(ELITES[m.elite])}` : ''}</div>
+        <div class="perfil-sobre">${esc(tituloCat(m.categoria))}${ELITES[m.elite] ? ` · ${esc(ELITES[m.elite])}` : ''}${idsBU.has(m.id) ? ' · Blackout Unit' : ''}</div>
         <h2 class="perfil-nombre">${esc(m.grado)} ${esc(m.nombre)}
           ${tieneIconico(m) ? `<span class="etiqueta admin" title="Nombre icónico">${esc(m.nombre_iconico)}</span>` : ''}
           ${ELITES[m.elite] ? `<span class="etiqueta admin" title="${esc(ELITES[m.elite])}">${esc(m.elite)}</span>` : ''}
+          ${idsBU.has(m.id) ? '<span class="etiqueta bu" title="Miembro de la Blackout Unit">BU</span>' : ''}
           ${m.activo === false ? '<span class="etiqueta">De baja</span>' : ''}</h2>
         <div class="perfil-meta">
           ${dato('Discord', m.discord_id ? `<span class="mono">${esc(m.discord_id)}</span>` : '')}

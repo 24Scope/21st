@@ -80,7 +80,32 @@ async function vistaRegistro(cat, cont) {
     : `<div class="selector-anio"><button data-anio="-1" aria-label="Año anterior">‹</button><span id="txt-anio"></span><button data-anio="1" aria-label="Año siguiente">›</button></div>`;
   const textoMes = config.periodo ? 'período' : 'mes';
 
-  cont.innerHTML = `${cat === 'bu' ? pestanasBU('planilla') : ''}
+  const esBU = cat === 'bu';
+  // Comandancia carga rápido en la Vista de la BU: Act. check, Inactividad, Advertencias y Expulsión
+  const editaRapido = esBU && (miRango() >= 6 || esAdmin());
+  cont.innerHTML = esBU ? `${pestanasBU('planilla')}
+    <div class="bu-cabecera">
+      <label class="bu-buscar"><span aria-hidden="true">⌕</span><input class="entrada" id="vista-buscar" type="search" placeholder="Buscar por nombre…" autocomplete="off"></label>
+      <span class="bu-actuales" id="bu-actuales" title="Miembros en la planilla de ${MESES[new Date().getMonth()]} ${new Date().getFullYear()}">👥 <b>…</b> miembros actuales</span>
+      <span class="espacio"></span>
+      ${puedeEditar() ? `<div class="selector-modo" role="tablist" aria-label="Modo">
+        <button data-modo="ver" role="tab">👁 Vista</button>
+        <button data-modo="planilla" role="tab">✎ Editar planilla</button></div>` : ''}
+      ${estado.perfil.rango >= 6 || esAdmin() ? '<button class="btn chico btn-peticiones" id="btn-peticiones">🔔 Peticiones</button>' : ''}
+      <button class="btn chico" id="btn-csv" title="Descargar la planilla del mes en CSV">⬇ Exportar</button>
+    </div>
+    <div class="bu-meses">${navegacion}<div class="meses" id="meses">${MESES.map((m, i) => `<button class="mes" data-mes="${i + 1}">${m}</button>`).join('')}</div></div>
+    <div class="bu-herr-edicion" id="bu-herr-edicion">
+      <button class="btn chico" id="btn-nombres" title="Agregar, editar o quitar nombres de la planilla de este mes">👥 Nombres del mes</button>
+      <button class="btn chico" id="btn-bloq-celda" title="Bloquear o desbloquear la celda seleccionada (Ctrl+B)">🔒 Bloquear celda</button>
+      <button class="btn chico" id="btn-bloq-mes">Bloquear ${textoMes}</button>
+      <button class="btn chico" id="btn-desbloq-mes">Desbloquear ${textoMes}</button>
+    </div>
+    <div class="barra-formula" id="barra-formula"><div class="ref" id="f-ref">—</div><div class="fx">fx</div><div class="val" id="f-val"></div><div class="estado-guardado" id="f-estado"></div></div>
+    <div class="hoja-contenedor" id="hoja-cont" tabindex="0"></div>
+    ${cols.filter(c => c.opciones).map(c => `<datalist id="op-${c.clave}">${c.opciones.map(o => `<option value="${esc(o)}">`).join('')}</datalist>`).join('')}
+    <p class="ayuda" id="ayuda-planilla">Clic para seleccionar · <kbd>Doble clic</kbd> o empezá a escribir para editar · <kbd>Enter</kbd> guarda y baja · <kbd>Tab</kbd> guarda y avanza · <kbd>Supr</kbd> borra · <kbd>Esc</kbd> cancela · <kbd>Ctrl</kbd>+<kbd>B</kbd> bloquea/desbloquea.
+    Las columnas en <span class="muestra-calc">gris</span> se calculan solas.</p>` : `
     <div class="herramientas">
       ${navegacion}
       <span class="espacio"></span>
@@ -106,6 +131,7 @@ async function vistaRegistro(cat, cont) {
     const ver = hoja.modo === 'ver';
     ['#btn-bloq-celda', '#btn-bloq-mes', '#btn-desbloq-mes', '#btn-nombres'].forEach(s => { if ($(s)) $(s).hidden = !editable || ver; });
     $('#barra-formula').hidden = ver; $('#ayuda-planilla').hidden = ver;
+    if (esBU) { $('#bu-herr-edicion').hidden = ver || !editable; $('.bu-buscar', cont).hidden = !ver; }
     $('#hoja-cont').classList.toggle('modo-ver', ver);
     $$('[data-modo]', cont).forEach(b => { b.classList.toggle('activo', b.dataset.modo === hoja.modo); b.setAttribute('aria-selected', b.dataset.modo === hoja.modo); });
   }
@@ -350,12 +376,14 @@ async function vistaRegistro(cat, cont) {
       : hoja.heredado ? miembros.filter(m => (hoja.heredado.ids.has(m.id) && m.activo) || conDatos.has(m.id))
       : config.plantel ? miembros.filter(m => conDatos.has(m.id))
       : miembros.filter(m => (m.activo && config.incluye.includes(m.categoria) && (!config.filtro || config.filtro(m))) || conDatos.has(m.id));
+    const hoyRef = new Date(), esActualOFuturo = !config.periodo && k.anio * 100 + k.mes >= hoyRef.getFullYear() * 100 + hoyRef.getMonth() + 1;
     hoja.filas = ordenarFilasRegistro(config, base.map(m => {
-      if (!plantel.has(m.id)) return m;
+      if (!plantel.has(m.id) || esActualOFuturo) return m;
       const [grado, elite] = plantel.get(m.id).split('/');
       return { ...m, grado: grado || m.grado, elite: elite || m.elite, activo: true };
     }));
     hoja.filas.forEach((_, f) => recalcular(f));
+    if (esBU) actualizarActualesBU();
     hoja.sel = { f: Math.min(hoja.sel.f, Math.max(hoja.filas.length - 1, 0)), c: Math.min(hoja.sel.c, cols.length - 1) };
     pintar();
   }
@@ -441,12 +469,7 @@ async function vistaRegistro(cat, cont) {
     const pastilla = v => v ? `<span class="pastilla ${claseEstado(v)}">${esc(textoEstado(v))}</span>` : '';
 
     const tarjeta = (n, t, extra = '') => `<div class="tarjeta resumen-vista">${extra}<div class="dato-grande">${n}</div><div class="dato-etiqueta">${t}</div></div>`;
-    hc.innerHTML = cat === 'bu' ? `
-      <div class="herramientas vista-filtros">
-        <input class="entrada" id="vista-buscar" placeholder="Buscar miembro o rango…" style="max-width:280px" value="${esc(hoja.busqueda || '')}">
-        <span class="tenue" style="font-size:12.5px">Clic en un encabezado para ordenar · el resumen de la BU está en <a href="#/bu?ver=info">Información de la BU</a></span>
-      </div>
-      <div id="vista-tabla"></div>` : `
+    hc.innerHTML = esBU ? `<div id="vista-tabla"></div>` : `
       <div class="rejilla resumen-hoja">
         ${tarjeta(hoja.filas.length, 'Miembros en la planilla')}
         ${tarjeta(formatoNum(suma), colTotal ? esc(colTotal.nombre) + ' (suma)' : 'Actividades (suma)')}
@@ -464,15 +487,15 @@ async function vistaRegistro(cat, cont) {
 
     const columnas = [
       { id: 'nombre', titulo: 'Miembro', valor: f => hoja.filas[f].nombre },
-      { id: 'grado', titulo: config.secciones?.columna || 'Rango', valor: f => config.secciones?.columna ? hoja.filas[f][config.secciones.campo] : hoja.filas[f].grado,
-        orden: f => config.secciones?.columna ? hoja.filas[f][config.secciones.campo] : RANGOS_NORM.indexOf(normRango(hoja.filas[f].grado)) },
+      ...(esBU ? [] : [{ id: 'grado', titulo: config.secciones?.columna || 'Rango', valor: f => config.secciones?.columna ? hoja.filas[f][config.secciones.campo] : hoja.filas[f].grado,
+        orden: f => config.secciones?.columna ? hoja.filas[f][config.secciones.campo] : RANGOS_NORM.indexOf(normRango(hoja.filas[f].grado)) }]),
       ...fijas.map(x => ({ id: 'fija-' + x.campo, titulo: x.nombre, valor: f => valorFijo(hoja.filas[f], x) })),
       ...cols.map((c, ci) => ({ id: c.clave, titulo: c.nombre, col: c, ci, num: c.tipo === 'numero' || c.numerica,
         valor: f => textoCelda(f, ci) })),
     ];
     function tablaHTML() {
       const q = (hoja.busqueda || '').trim().toLowerCase();
-      const visible = f => !q || `${hoja.filas[f].nombre} ${hoja.filas[f].grado} ${hoja.filas[f].elite || ''}`.toLowerCase().includes(q);
+      const visible = f => !q || (esBU ? hoja.filas[f].nombre : `${hoja.filas[f].nombre} ${hoja.filas[f].grado} ${hoja.filas[f].elite || ''}`).toLowerCase().includes(q);
       const grupos = config.secciones
         ? config.secciones.lista.map(s => ({ titulo: s.titulo, filas: hoja.filas.map((m, f) => s.valores.includes(m[config.secciones.campo]) ? f : -1).filter(f => f >= 0) }))
         : [{ titulo: '', filas: hoja.filas.map((_, f) => f) }];
@@ -491,9 +514,11 @@ async function vistaRegistro(cat, cont) {
         const v = c.valor(f);
         if (c.col === colTotal) { const n = numero(v);
           return `<td class="num v-total"><span class="barra-total"><span style="width:${Math.round(n / maxTotal * 100)}%"></span></span><b>${formatoNum(n)}</b></td>`; }
+        if (esBU && c.col.clave === 'advertencias') return celdaAdvertenciasBU(c, f, v);
         if (c.num) { const n = numero(v); return `<td class="num ${n ? '' : 'cero'}">${n ? formatoNum(n) : '–'}</td>`; }
         if (c.col.tipo === 'calculada') return `<td>${pastilla(v)}</td>`;
         const ins = c.ci === colInact ? insigniaInactividad(hoja.inact?.get(hoja.filas[f].id), hoja.filas[f].nombre) : '';
+        if (esBU && CELDAS_RAPIDAS_BU.includes(c.col.clave)) return celdaRapidaBU(c, f, v, ins);
         return `<td class="v-texto">${ins}${v ? `<span>${esc(v)}</span>` : (ins ? '' : '<span class="tenue">—</span>')}</td>`;
       };
       const totalCol = c => {
@@ -501,10 +526,24 @@ async function vistaRegistro(cat, cont) {
         const n = hoja.filas.reduce((s, _, f) => s + numero(c.valor(f)), 0);
         return `<td class="num"><b>${formatoNum(n)}</b></td>`;
       };
+      // BU: el rango no se muestra, pero cada grupo (Comandancia, Oficiales, Suboficiales, Tropa) tiene su tono y su separador
+      let grupoPrevio = null;
+      const separadorBU = f => {
+        if (!esBU) return '';
+        const g = grupoRangoBU(hoja.filas[f].grado);
+        if (o || g === grupoPrevio) return '';
+        grupoPrevio = g;
+        const n = hoja.filas.filter((m, i) => visible(i) && grupoRangoBU(m.grado) === g).length;
+        return `<tr class="bu-sep bu-g-${g}"><td colspan="${columnas.length}">${GRUPOS_RANGO_BU[g]} <span>${n}</span></td></tr>`;
+      };
+      const claseFila = f => {
+        const m = hoja.filas[f];
+        return [m.activo ? '' : 'inactivo', esBU ? 'bu-g-' + grupoRangoBU(m.grado) : '', esBU && valorCol(f, 'expulsion') === 'SI' ? 'bu-expulsar' : ''].filter(Boolean).join(' ');
+      };
       const filasHTML = grupos.map(g => {
         const fs = g.filas.filter(visible);
         return (g.titulo ? `<tr class="fila-grupo"><td colspan="${columnas.length}">${esc(g.titulo)} <span>${fs.length}</span></td></tr>` : '')
-          + (fs.length ? fs.map(f => `<tr class="${hoja.filas[f].activo ? '' : 'inactivo'}" data-mid="${hoja.filas[f].id}" data-rango="${esc(normRango(hoja.filas[f].grado))}">${columnas.map(c => celda(c, f)).join('')}</tr>`).join('')
+          + (fs.length ? fs.map(f => `${separadorBU(f)}<tr class="${claseFila(f)}" data-mid="${hoja.filas[f].id}" data-rango="${esc(normRango(hoja.filas[f].grado))}" title="${esBU ? esc(hoja.filas[f].grado || '') : ''}">${columnas.map(c => celda(c, f)).join('')}</tr>`).join('')
             : `<tr><td colspan="${columnas.length}" class="vacio-chico">${q ? 'Nadie coincide con la búsqueda.' : 'Sin miembros'}</td></tr>`);
       }).join('');
       return `<div class="envoltorio-tabla"><table class="datos tabla-vista"><thead><tr>${columnas.map(c =>
@@ -515,8 +554,29 @@ async function vistaRegistro(cat, cont) {
     }
     const pintarTabla = () => { $('#vista-tabla').innerHTML = tablaHTML(); };
     pintarTabla();
-    $('#vista-buscar').oninput = ev => { hoja.busqueda = ev.target.value; pintarTabla(); };
+    const buscador = $('#vista-buscar');
+    if (esBU && buscador.value !== (hoja.busqueda || '')) buscador.value = hoja.busqueda || '';
+    buscador.oninput = ev => { hoja.busqueda = ev.target.value; pintarTabla(); };
+    // Carga rápida de la BU (Comandancia): se muestra al instante y se guarda; si falla, vuelve atrás
+    async function guardarRapido(f, ci, valor) {
+      const col = cols[ci], m = hoja.filas[f];
+      if (celdaDe(f, ci)?.bloqueado) return aviso('Esta celda está bloqueada.', 'error');
+      const k = clave(m.id, col.clave), previo = hoja.celdas.get(k);
+      hoja.celdas.set(k, { ...(previo || {}), ...base(f, ci), valor: valor === '' ? null : valor });
+      recalcular(f); pintarTabla();
+      if (await guardar([{ ...base(f, ci) }])) aviso(`${m.nombre}: ${col.nombre} ${valor === '' ? 'vacío' : valor}.`);
+      else { previo ? hoja.celdas.set(k, previo) : hoja.celdas.delete(k); recalcular(f); pintarTabla(); }
+    }
+    $('#vista-tabla').onchange = ev => {
+      const s = ev.target.closest('select[data-qf]'); if (!s) return;
+      guardarRapido(+s.dataset.qf, +s.dataset.qc, s.value);
+    };
     $('#vista-tabla').onclick = ev => {
+      const adv = ev.target.closest('[data-adv]');
+      if (adv) {
+        const f = +adv.dataset.qf, ci = +adv.dataset.qc, n = Math.max(0, numero(textoCelda(f, ci)) + +adv.dataset.adv);
+        return guardarRapido(f, ci, n ? String(n) : '');
+      }
       const th = ev.target.closest('th[data-orden]'); if (!th) return;
       const id = th.dataset.orden, col = columnas.find(c => c.id === id);
       // números: primero de mayor a menor; textos: A→Z. Tercer clic vuelve al orden original.
@@ -524,6 +584,29 @@ async function vistaRegistro(cat, cont) {
       hoja.orden = hoja.orden?.id !== id ? { id, dir: inicial } : hoja.orden.dir === inicial ? { id, dir: -inicial } : null;
       pintarTabla();
     };
+  }
+
+  const valorCol = (f, claveCol) => { const ci = cols.findIndex(c => c.clave === claveCol); return ci < 0 ? '' : String(textoCelda(f, ci) || '').toUpperCase(); };
+  function celdaRapidaBU(c, f, v, ins) {
+    const val = String(v || '').toUpperCase(), bloq = celdaDe(f, c.ci)?.bloqueado;
+    const clase = val === 'SI' ? (c.col.clave === 'act_check' ? 'si' : 'alerta') : val === 'NO' ? (c.col.clave === 'act_check' ? 'no' : 'neutro') : '';
+    if (!editaRapido || bloq) return `<td class="v-texto bu-celda">${ins}${val ? `<span class="bu-pill ${clase}">${esc(val === 'SI' ? 'Sí' : val === 'NO' ? 'No' : v)}</span>` : (ins ? '' : '<span class="tenue">—</span>')}${bloq && editaRapido ? ' <span title="Celda bloqueada">🔒</span>' : ''}</td>`;
+    const ops = ['', 'SI', 'NO', ...(val && !['SI', 'NO'].includes(val) ? [v] : [])];
+    return `<td class="v-texto bu-celda">${ins}<select class="bu-sel ${clase}" data-qf="${f}" data-qc="${c.ci}" aria-label="${esc(c.col.nombre)} de ${esc(hoja.filas[f].nombre)}">
+      ${ops.map(o => `<option value="${esc(o)}" ${String(o).toUpperCase() === val ? 'selected' : ''}>${o === '' ? '—' : o === 'SI' ? 'Sí' : o === 'NO' ? 'No' : esc(o)}</option>`).join('')}</select></td>`;
+  }
+  function celdaAdvertenciasBU(c, f, v) {
+    const n = numero(v), bloq = celdaDe(f, c.ci)?.bloqueado;
+    const num = `<b class="bu-adv-n ${n ? 'con' : ''}">${n ? '⚠ ' + formatoNum(n) : '0'}</b>`;
+    if (!editaRapido || bloq) return `<td class="num">${n ? num : '<span class="tenue">–</span>'}</td>`;
+    return `<td class="num"><span class="bu-stepper"><button type="button" data-adv="-1" data-qf="${f}" data-qc="${c.ci}" ${n ? '' : 'disabled'} title="Quitar una advertencia">−</button>${num}<button type="button" data-adv="1" data-qf="${f}" data-qc="${c.ci}" title="Sumar una advertencia">+</button></span></td>`;
+  }
+  // Miembros actuales de la BU (siempre los del mes en curso)
+  async function actualizarActualesBU() {
+    const el = $('#bu-actuales b', cont); if (!el) return;
+    const hoy = new Date(), k = hoja.clave;
+    if (k && k.anio === hoy.getFullYear() && k.mes === hoy.getMonth() + 1) { el.textContent = hoja.filas.length; return; }
+    try { el.textContent = (await miembrosActualesBU()).length; } catch { el.textContent = '—'; }
   }
 
   function tdDe(f, c) { return $(`td[data-f="${f}"][data-c="${c}"]`, $('#hoja-cont')); }
@@ -755,6 +838,7 @@ async function vistaRegistro(cat, cont) {
   }));
   alSalir(cont, api.suscribir('registros', p => {
     const n = p?.new || p?.old, k = hoja.clave;
+    if (esBU && (!n || n.categoria === 'bu')) { promesaBU = null; cacheActualesBU = null; actualizarActualesBU(); }
     if (n && n.categoria && k && (n.categoria !== cat || n.anio !== k.anio || n.mes !== k.mes || (n.periodo || '') !== k.periodo)) return;
     clearTimeout(espera);
     espera = setTimeout(() => { if (!hoja.editando) cargar().catch(fallo); }, 400);

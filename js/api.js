@@ -124,6 +124,10 @@ function crearApiSupabase() {
     async listarRegistros(categoria, hoja) {
       return ok(await sb.from('registros').select('*').match({ categoria, anio: hoja.anio, mes: hoja.mes, periodo: hoja.periodo || '' }));
     },
+    // Una sola planilla (por ejemplo, la BU) de todo un año: mucho más liviano que traer todas
+    async listarRegistrosCategoria(categoria, anio) {
+      return ok(await sb.from('registros').select('miembro_id,mes,columna,valor').eq('categoria', categoria).eq('anio', anio).neq('columna', '_plantel').limit(10000));
+    },
     async listarRegistrosAnio(anio) {
       const filas = [];
       for (let desde = 0; ; desde += 1000) {   // Supabase devuelve como máximo 1000 filas por consulta
@@ -444,6 +448,7 @@ function crearApiDemo() {
       return leer().registros.filter(r => r.categoria === categoria && r.anio === hoja.anio && r.mes === hoja.mes && (r.periodo || '') === (hoja.periodo || ''));
     },
     async listarRegistrosAnio(anio) { return leer().registros.filter(r => r.anio === anio); },
+    async listarRegistrosCategoria(categoria, anio) { return leer().registros.filter(r => r.anio === anio && r.categoria === categoria); },
     async guardarCeldas(celdas) {
       await espera(); const db = leer(); exigirEdicion(db);
       const u = usuarioActual(db); const res = [];

@@ -158,8 +158,9 @@ const CATEGORIAS = {
       { clave: 'total', nombre: 'Total', tipo: 'calculada', numerica: true,
         calc: v => v('misiones') + v('ent_bu_ent') + v('ent_bu_part') + v('try_ayuda') + v('try_org') },
       { clave: 'act_check',    nombre: 'Act. check',    tipo: 'texto', opciones: ['SI', 'NO', 'N/A'] },
-      { clave: 'inactividad',  nombre: 'Inactividad',   tipo: 'texto' },
+      { clave: 'inactividad',  nombre: 'Inactividad',   tipo: 'texto', opciones: ['SI', 'NO'] },
       { clave: 'advertencias', nombre: 'Advertencias',  tipo: 'numero' },
+      { clave: 'expulsion',    nombre: 'Expulsión',     tipo: 'texto', opciones: ['SI', 'NO'] },
     ],
   },
 };
