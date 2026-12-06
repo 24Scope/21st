@@ -168,6 +168,13 @@ function crearApiSupabase() {
     async listarAnuncios(limite = 100) {
       return ok(await sb.from('anuncios').select('*').order('fijado', { ascending: false }).order('creado_en', { ascending: false }).limit(limite));
     },
+    // Comandancia: crear o editar (la base pone autor y fechas) y borrar
+    async guardarAnuncio(a) {
+      const { id, ...datos } = a;
+      if (id) return ok(await sb.from('anuncios').update(datos).eq('id', id).select().single());
+      return ok(await sb.from('anuncios').insert(datos).select().single());
+    },
+    async borrarAnuncio(id) { ok(await sb.from('anuncios').delete().eq('id', id)); },
     // ---- Cambio de rango desde Miembros de la legión (la base controla los permisos)
     async cambiarGrado(miembroId, grado) { return ok(await sb.rpc('cambiar_grado_miembro', { p_miembro: miembroId, p_grado: grado })); },
     // Actividades vigentes (no anuladas) con fecha entre desde y hasta (inclusive)
@@ -458,6 +465,15 @@ function crearApiDemo() {
       }
       return db.anuncios.slice().sort((a, b) => b.fijado - a.fijado || b.creado_en.localeCompare(a.creado_en));
     },
+    async guardarAnuncio(a) {
+      const db = leer(); const u = usuarioActual(db); if (!u || u.rango < 6) throw new Error('No tenés permiso para hacer esto.');
+      db.anuncios = db.anuncios || []; const ahora = new Date().toISOString();
+      const limpio = { ...a, titulo: a.titulo.trim(), etiqueta: (a.etiqueta || '').trim().toUpperCase(), bajada: (a.bajada || '').trim(), autor_nombre: (a.autor_nombre || '').trim() || 'Comandancia 21st' };
+      if (a.id) { const x = db.anuncios.find(y => y.id === a.id); Object.assign(x, limpio, { editado_en: ahora }); escribir(db); return x; }
+      const n = { ...limpio, id: id(db), creado_en: ahora }; db.anuncios.push(n); escribir(db); return n;
+    },
+    async borrarAnuncio(aid) { const db = leer(); const u = usuarioActual(db); if (!u || u.rango < 6) throw new Error('No tenés permiso para hacer esto.');
+      db.anuncios = (db.anuncios || []).filter(a => a.id !== aid); escribir(db); },
     async cambiarGrado(mid, grado) {
       await espera(); const db = leer(); const u = usuarioActual(db);
       if (!u || u.rango < 6) throw new Error('Solo los Comandantes en adelante pueden cambiar rangos.');

@@ -53,14 +53,15 @@ async function vistaInicio(cont) {
     : '<div class="vacio-chico">No hay actividades programadas en los próximos 30 días.</div>';
 
   // ---------- Anuncios: el principal completo (recortado) y los demás como títulos
+  anuncios.forEach(a => ANUNCIOS_VISTOS.set(a.id, a));
   const [principal, ...otros] = anuncios;
   const metaAnuncio = a => `${esc(a.autor_nombre || '')}${a.autor_nombre ? ' · ' : ''}${new Date(a.creado_en).toLocaleDateString('es-AR')}`;
   const htmlAnuncios = principal ? `
-    <a class="anuncio-principal" href="#/anuncios">
+    <a class="anuncio-principal" href="#/anuncios" data-anuncio="${principal.id}">
       <div class="anuncio-principal-cab"><strong>${principal.fijado ? '📌 ' : ''}${esc(principal.titulo)}</strong><span class="dato-etiqueta">${metaAnuncio(principal)}</span></div>
       <p>${esc(principal.cuerpo)}</p>
     </a>
-    ${otros.map(a => `<a class="anuncio-otro" href="#/anuncios"><span>${a.fijado ? '📌 ' : ''}${esc(a.titulo)}</span><span class="dato-etiqueta">${metaAnuncio(a)}</span></a>`).join('')}`
+    ${otros.map(a => `<a class="anuncio-otro" href="#/anuncios" data-anuncio="${a.id}"><span>${a.fijado ? '📌 ' : ''}${esc(a.titulo)}</span><span class="dato-etiqueta">${metaAnuncio(a)}</span></a>`).join('')}`
     : '<div class="vacio-chico">No hay anuncios.</div>';
 
   // ---------- Última Try BU: tarjeta propia, con quiénes la hicieron y cómo salió
@@ -158,15 +159,50 @@ async function vistaInicio(cont) {
     </div>`;
 }
 
-/* ============================================================ ANUNCIOS (solo se entra desde el Inicio) */
+/* ============================================================ ANUNCIOS (solo se entra desde el Inicio)
+   Cada anuncio tiene un banner. Por ahora es un fondo de color (FONDOS_ANUNCIO); más adelante se reemplaza por fotos. */
+const FONDOS_ANUNCIO = {
+  carmesi:  { nombre: 'Carmesí',  fondo: 'linear-gradient(135deg, #4a0f1f 0%, #8f2a45 55%, #c2577a 100%)' },
+  azul:     { nombre: 'Azul',     fondo: 'linear-gradient(135deg, #0b1a45 0%, #1e40af 55%, #3b82f6 100%)' },
+  verde:    { nombre: 'Verde',    fondo: 'linear-gradient(135deg, #062b19 0%, #166534 55%, #22c55e 100%)' },
+  violeta:  { nombre: 'Violeta',  fondo: 'linear-gradient(135deg, #22053d 0%, #5b21b6 55%, #8b5cf6 100%)' },
+  dorado:   { nombre: 'Dorado',   fondo: 'linear-gradient(135deg, #3d2205 0%, #92580e 55%, #e3a92b 100%)' },
+  turquesa: { nombre: 'Turquesa', fondo: 'linear-gradient(135deg, #042a2a 0%, #0f766e 55%, #2dd4bf 100%)' },
+  naranja:  { nombre: 'Naranja',  fondo: 'linear-gradient(135deg, #3f1405 0%, #b4400f 55%, #f97316 100%)' },
+  grafito:  { nombre: 'Grafito',  fondo: 'linear-gradient(135deg, #0f1117 0%, #2b3040 55%, #545b70 100%)' },
+};
+const ANUNCIOS_VISTOS = new Map();   // id -> anuncio, para abrirlo de cerca desde el Inicio o la lista
+const fondoAnuncio = a => (FONDOS_ANUNCIO[a.fondo] || FONDOS_ANUNCIO.carmesi).fondo;
+const fechaAnuncio = a => new Date(a.creado_en || Date.now()).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+// Banner: fondo + etiqueta + título + bajada (grande = el de la vista ampliada)
+const bannerAnuncio = (a, grande = false) => `
+  <div class="anuncio-banner${grande ? ' grande' : ''}" style="background:${fondoAnuncio(a)}">
+    <span class="anuncio-banner-marca" aria-hidden="true">21</span>
+    ${a.etiqueta ? `<span class="anuncio-banner-etiqueta">${esc(a.etiqueta)}</span>` : ''}
+    <strong class="anuncio-banner-titulo">${a.fijado ? '📌 ' : ''}${esc(a.titulo || 'Título del anuncio')}</strong>
+    ${a.bajada ? `<span class="anuncio-banner-bajada">${esc(a.bajada)}</span>` : ''}
+  </div>`;
+function abrirAnuncio(a) {
+  abrirModal(a.titulo, `
+    ${bannerAnuncio(a, true)}
+    <div class="anuncio-ampliado-meta"><span>${esc(a.autor_nombre || 'Comandancia 21st')}</span><span>${fechaAnuncio(a)}${a.editado_en ? ' · editado' : ''}</span></div>
+    <div class="anuncio-cuerpo">${textoForo(a.cuerpo || '')}</div>`);
+  $('#modal-fondo .modal').classList.add('modal-anuncio');
+}
+document.addEventListener('click', ev => {
+  const x = ev.target.closest('[data-anuncio]'); if (!x) return;
+  const a = ANUNCIOS_VISTOS.get(+x.dataset.anuncio); if (!a) return;
+  ev.preventDefault(); abrirAnuncio(a);
+});
+
 async function vistaAnuncios(cont) {
   const anuncios = await api.listarAnuncios();
+  anuncios.forEach(a => ANUNCIOS_VISTOS.set(a.id, a));
   cont.innerHTML = `
     <div class="herramientas"><a class="btn chico" href="#/inicio">← Inicio</a></div>
-    <div class="anuncios">${anuncios.length ? anuncios.map(a => `
-      <article class="tarjeta anuncio">
-        <header><h2>${a.fijado ? '<span title="Fijado">📌</span> ' : ''}${esc(a.titulo)}</h2>
-          <span class="dato-etiqueta">${esc(a.autor_nombre || '')}${a.autor_nombre ? ' · ' : ''}${new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })}</span></header>
-        <div class="anuncio-cuerpo">${textoForo(a.cuerpo)}</div>
-      </article>`).join('') : '<div class="vacio">No hay anuncios.</div>'}</div>`;
+    <div class="anuncios-grilla">${anuncios.length ? anuncios.map(a => `
+      <a class="tarjeta anuncio-tarjeta" href="#/anuncios" data-anuncio="${a.id}">
+        ${bannerAnuncio(a)}
+        <div class="anuncio-tarjeta-pie"><span>${esc(a.autor_nombre || 'Comandancia 21st')}</span><span>${fechaAnuncio(a)}</span></div>
+      </a>`).join('') : '<div class="vacio">No hay anuncios.</div>'}</div>`;
 }
