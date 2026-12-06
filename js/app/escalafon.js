@@ -15,8 +15,21 @@ const NIVELES_ESCALAFON = [
   // Élites que no llegan a Sargento (los de Sargento en adelante ya están en su nivel), como en Miembros de la legión
   { titulo: 'Élites',      filtro: m => esEliteSinSGT(m) },
 ];
-// Especialización: de Comandante en adelante, todas (y ARC si lo tiene); el resto, su élite (asalto, apoyo o reconocimiento)
-const especializacionEsc = (m, todas) => todas ? 'Todas' + (m.elite === 'ARC' ? ' · ARC' : '') : (ELITES[m.elite] || '');
+// Élite: solo si lo es, con su especialidad (Reconocimiento, Asalto, Apoyo o ARC)
+const eliteEsc = m => ELITES[m.elite] ? ELITES[m.elite].replace(/ Élite$/, '') : '';
+// Rangos del staff de Unity, de mayor a menor (como en el Discord). Los carga solo el Administrador Web.
+const RANGOS_STAFF = [
+  { nombre: 'Ejecutivo Unity',             area: 'Dirección',  texto: 'Conducción general de Unity. Tienen la última palabra sobre el servidor y el resto del staff.' },
+  { nombre: 'Director/a de Event Masters', area: 'Eventos',    texto: 'Dirige el equipo de eventos: aprueba, organiza y supervisa a los Game Leaders, Game Masters y Event Masters.' },
+  { nombre: 'Director/a de Moderadores',   area: 'Moderación', texto: 'Dirige el equipo de moderación: supervisa a los moderadores y resuelve los casos más delicados.' },
+  { nombre: 'Game Leader',                 area: 'Eventos',    texto: 'Lidera eventos grandes y coordina a los Game Masters y Event Masters que participan.' },
+  { nombre: 'Senior Mod',                  area: 'Moderación', texto: 'Moderador con experiencia: revisa sanciones, guía a los demás moderadores y atiende casos complejos.' },
+  { nombre: 'Game Master',                 area: 'Eventos',    texto: 'Arma y conduce eventos y misiones en el servidor, con sus propios escenarios.' },
+  { nombre: 'Moderador de Élite',          area: 'Moderación', texto: 'Moderador de confianza: atiende reportes y sanciona, con más atribuciones que un moderador.' },
+  { nombre: 'Event Master',                area: 'Eventos',    texto: 'Hace y acompaña eventos en el servidor (personajes, situaciones y apoyo a los Game Masters).' },
+  { nombre: 'Moderador/a',                 area: 'Moderación', texto: 'Hace cumplir las normas del servidor: atiende reportes, tickets y sanciona cuando hace falta.' },
+];
+const ordenStaff = r => { const i = RANGOS_STAFF.findIndex(x => x.nombre === r); return i < 0 ? 99 : i; };
 // Modelos que puede usar un miembro: su icónico (si tiene modelo), el de la BU (si está en la BU) y siempre el GM
 function modelosDe(m, idsBU) {
   const lista = [];
@@ -50,13 +63,15 @@ async function vistaEscalafon(cont) {
   const [miembros, idsBU] = await Promise.all([api.listarMiembros(), idsBUActual()]);
 
   const activos = miembros.filter(m => m.activo);
+  const enStaff = activos.filter(m => m.rango_staff).sort((a, b) => ordenStaff(a.rango_staff) - ordenStaff(b.rango_staff) || compararRango(a, b));
   const niveles = NIVELES_ESCALAFON.map(n => {
     const set = new Set((n.rangos || []).map(normRango));
     const entra = n.filtro || (m => set.has(normRango(m.grado)));
     return { ...n, lista: activos.filter(entra).sort(compararRango) };
   }).filter(n => n.lista.length);
 
-  const dato = (etiqueta, valor) => `<div><dt>${etiqueta}</dt><dd>${valor ? esc(valor) : '<span class="tenue">—</span>'}</dd></div>`;
+  // Solo se muestran los datos que tiene (sin renglones vacíos)
+  const dato = (etiqueta, valor) => valor ? `<div><dt>${etiqueta}</dt><dd title="${esc(valor)}">${esc(valor)}</dd></div>` : '';
   const tarjeta = (m, nivel) => {
     const r = retratoDe(m, idsBU);
     return `<article class="esc-card" data-mid="${m.id}" data-rango="${esc(normRango(m.grado))}">
@@ -65,14 +80,13 @@ async function vistaEscalafon(cont) {
         <div class="esc-titulo">
           <span class="esc-grado">${esc(m.grado)}</span>
           <a class="esc-nombre" href="#/perfil?id=${m.id}" title="${esc(m.nombre)}">${esc(m.nombre)}</a>
-          ${idsBU.has(m.id) ? '<span class="esc-tag bu">BU</span>' : ''}
+          ${idsBU.has(m.id) ? '<span class="etiqueta bu esc-bu" title="Miembro de la Blackout Unit">BU</span>' : ''}
         </div>
         <dl class="esc-datos">
-          ${dato('Nombre de clon', m.nombre)}
           ${dato('Nombre icónico', tieneIconico(m) ? m.nombre_iconico : '')}
-          ${dato('Nombre Jedi', m.nombre_jedi)}
-          ${dato('Especialización', especializacionEsc(m, nivel.todas))}
-          ${dato('Ingreso a la legión', m.fecha_ingreso ? new Date(m.fecha_ingreso + 'T00:00:00').toLocaleDateString('es-AR') : '')}
+          ${dato('Nombre Jedi', (m.nombre_jedi || '').trim())}
+          ${dato('Élite', eliteEsc(m))}
+          ${dato('Rango en el staff', m.rango_staff)}
         </dl>
       </div>
     </article>`;
@@ -91,7 +105,19 @@ async function vistaEscalafon(cont) {
       </div>
       <aside class="esc-lateral tarjeta">
         <h3>Información</h3>
-        <p class="tenue">Próximamente.</p>
+        <h4 class="esc-sub">Miembros de la 21 en el staff de Unity</h4>
+        <p class="tenue esc-p">Estos miembros de la legión también forman parte del staff del servidor. Se los puede contactar para coordinar eventos o por temas de moderación.</p>
+        ${enStaff.length ? `<ul class="esc-staff">${enStaff.map(m => `<li><a href="#/perfil?id=${m.id}"><strong>${esc(m.grado)} ${esc(m.nombre)}</strong></a><span>${esc(m.rango_staff)}</span></li>`).join('')}</ul>`
+          : '<p class="tenue esc-p">Por ahora no hay miembros de la legión en el staff.</p>'}
+        <h4 class="esc-sub">Orden jerárquico del staff</h4>
+        <p class="tenue esc-p">De mayor a menor. El staff se divide en dos áreas: <b>Eventos</b> y <b>Moderación</b>.</p>
+        <ol class="esc-jerarquia">${RANGOS_STAFF.map(r => `<li><div><strong>${esc(r.nombre)}</strong><span class="esc-area ${r.area === 'Eventos' ? 'ev' : r.area === 'Moderación' ? 'mod' : 'dir'}">${esc(r.area)}</span></div><p>${esc(r.texto)}</p></li>`).join('')}</ol>
+        <h4 class="esc-sub">Cómo pueden ayudar a la legión</h4>
+        <ul class="esc-p esc-ayuda">
+          <li><b>Eventos:</b> armar misiones, entrenamientos o escenarios para la legión y coordinar fechas con la comandancia.</li>
+          <li><b>Moderación:</b> resolver reportes y problemas de conducta en el servidor que afecten a la legión.</li>
+          <li><b>Comunicación:</b> llevar al staff las propuestas o inquietudes de la legión y traer las novedades del servidor.</li>
+        </ul>
       </aside>
     </div>`;
 }
