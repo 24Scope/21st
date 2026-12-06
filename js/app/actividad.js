@@ -78,7 +78,7 @@ async function vistaActividad(cont) {
             <label class="campo"><span>Duración (minutos)</span><input name="duracion" type="number" min="1" max="720" step="1" placeholder="Ej: 70"></label>
           </div>
           <label class="campo"><span>¿En qué consistió?</span><textarea name="consistio" maxlength="2000" rows="3" placeholder="Ej: Avanzada y abordaje con objetivos secundarios"></textarea></label>
-          <label class="campo" id="campo-obs-ent"><span>Observaciones <small class="tenue">(opcional; si lo dejás vacío va N/A)</small></span><input name="observaciones" maxlength="1000" placeholder="N/A" autocomplete="off"></label>
+          <label class="campo" id="campo-vip"><span>Ayudante (VIP) <small class="tenue">(opcional, si hubo)</small></span><input name="vip" maxlength="120" autocomplete="off"></label>
         </div>
         <div class="campo" id="campo-acomp"><span><span id="titulo-acomp">¿Con quién la hiciste?</span> <small class="tenue" id="limite-acomp">(opcional)</small></span>
           <div class="selector-acomp" id="selector-acomp">
@@ -215,7 +215,6 @@ async function vistaActividad(cont) {
       return /^\d{15,21}$/.test(d) ? `<@${d}>` : d ? '@' + d : `${x.grado} ${x.nombre}`; };
     const textoDuracion = min => { const h = Math.floor(min / 60), m = min % 60, hs = h ? `${h} hora${h > 1 ? 's' : ''}` : '', ms = m ? `${m} minuto${m > 1 ? 's' : ''}` : '';
       return [hs, ms].filter(Boolean).join(' y '); };
-    const conPunto = t => /[.!?…]$/.test(t) ? t : t + '.';
     function textoInforme(p) {
       const [a, m, d] = f.fecha.value.split('-'), dia = `\`${d}/${m}/${a.slice(2)}\``, linea = '―――――――';
       const staff = textoStaff();
@@ -227,9 +226,14 @@ async function vistaActividad(cont) {
             `**Realizador**: ${quienes}`, `**Staff**: ${textoStaff('on Duty')}`, raya,
             `**Consistió**: ${limpiaTxt(f.consistio.value)}`, `**Duración**:  ${dur}.`].join('\n');
         }
-        return ['**「Legiones: 21st」**', linea, `> **Fecha:** ${fecha}.`, linea, `> **Entrenadores:** ${quienes}`, `> **Staff:** ${staff}`, linea,
-          `> **Duración:** ${dur}`, `> **Lugar:**  ${limpiaTxt(f.lugar.value)}`, `> **Consistió:** ${limpiaTxt(f.consistio.value)}`,
-          `> **Observaciones:** ${conPunto(limpiaTxt(f.observaciones.value) || 'N/A')}`].join('\n');
+        // Entrenamiento 21st, Entrenamiento BU y Capacitación élite: mismo formato, cambia el título
+        const esp = ESPECIALIZACIONES_TRY[ESP_DE_ELITE[yo?.elite]];
+        const titulo = f.tipo.value === 'ent_bu' ? '「Legión: 21st」 Entrenamiento BU'
+          : f.tipo.value === 'ent_esp' ? `「Legión: 21st」 Capacitación ${esp || 'élite'}` : '「Legión: 21st」';
+        const vip = limpiaTxt(f.vip.value);
+        return [`**${titulo}**`, linea, `> **Fecha:** ${fecha}`, linea, `> **Entrenador:** ${quienes}`, `> **Ayudante ( Staff ):** ${staff}`,
+          ...(vip ? [`> **Ayudante ( VIP ):** ${vip}`] : []), linea,
+          `> **Duración:** ${dur}`, `> **Lugar:** ${limpiaTxt(f.lugar.value)}`, `> **Consistió:** ${limpiaTxt(f.consistio.value)}`].join('\n');
       }
       if (esTryBU()) {
         const gente = (k, t) => { const l = listaTry(k); return l.length ? ['', `> **${t}**`, ...l.map(x => `> > ${[x.grado, x.nombre].filter(Boolean).join(' ')}`)] : []; };
@@ -394,7 +398,7 @@ async function vistaActividad(cont) {
       const conDatos = !!f.tipo.value && !conResultado() && f.tipo.value !== 'minirol';
       $('#campos-informe').hidden = !conDatos;
       [f.lugar, f.duracion, f.consistio].forEach(x => { x.required = conDatos; });
-      $('#campo-obs-ent').hidden = !esEntren();
+      $('#campo-vip').hidden = !esEntren();
       $('#campo-esp').hidden = !tEsp;
       f.especializacion.required = tEsp;
       f.especializacion.disabled = tEsp && !eligeLibre;
@@ -455,7 +459,7 @@ async function vistaActividad(cont) {
           resultados: esTryBU() ? { staff, hceu, pasaron: listaTry('pasaron').map(limpio), no_pasaron: listaTry('no_pasaron').map(limpio) }
             : f.tipo.value === 'minirol' ? { staff, hceu }
             : { staff, hceu, lugar: limpiaTxt(f.lugar.value), duracion: +f.duracion.value, consistio: f.consistio.value.trim(),
-                ...(esEntren() ? { observaciones: limpiaTxt(f.observaciones.value) } : {}) } });
+                ...(esEntren() ? { vip: limpiaTxt(f.vip.value) } : {}) } });
         mias.unshift(nueva);
         const aBU = nueva.tipo === 'try_bu' ? (nueva.resultados?.pasaron || []).filter(x => x.nuevo).length : 0;
         aviso(`Actividad registrada: ${tipoDe(nueva.tipo)?.nombre}. Se sumó a ${nueva.participantes.length} participante${nueva.participantes.length === 1 ? '' : 's'}.${aBU ? ` ${plural(aBU, 'persona agregada', 'personas agregadas')} a Actividad BU.` : ''}`);

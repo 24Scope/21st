@@ -163,6 +163,7 @@ async function vistaRevision(cont) {
       ${a.resultados?.lugar ? dato('Lugar', esc(a.resultados.lugar)) : ''}
       ${a.resultados?.duracion ? dato('Duración', `${a.resultados.duracion} min`) : ''}
       ${a.resultados?.consistio ? dato('Consistió', `<span style="white-space:pre-wrap">${esc(a.resultados.consistio)}</span>`) : ''}
+      ${a.resultados?.vip ? dato('Ayudante (VIP)', esc(a.resultados.vip)) : ''}
       ${a.resultados?.observaciones ? dato('Observaciones', esc(a.resultados.observaciones)) : ''}
       ${a.notas ? dato(a.tipo.startsWith('try_') ? 'Observación' : 'Notas', `<span style="white-space:pre-wrap">${esc(a.notas)}</span>`) : ''}
       ${dato('Registrada el', a.creado_en ? esc(new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })) : '—')}
