@@ -59,6 +59,8 @@ function valorFijo(m, f) {
 
 /* ============================================================ REGISTROS (hoja) */
 async function vistaRegistro(cat, cont) {
+  // Blackout Unit: la planilla y, en otra pestaña, la información de la subdivisión
+  if (cat === 'bu' && estado.params?.get('ver') === 'info') return vistaInfoBU(cont);
   const config = CATEGORIAS[cat];
   const cols = config.columnas;
   const fijas = config.fijas || [];
@@ -78,7 +80,7 @@ async function vistaRegistro(cat, cont) {
     : `<div class="selector-anio"><button data-anio="-1" aria-label="Año anterior">‹</button><span id="txt-anio"></span><button data-anio="1" aria-label="Año siguiente">›</button></div>`;
   const textoMes = config.periodo ? 'período' : 'mes';
 
-  cont.innerHTML = `
+  cont.innerHTML = `${cat === 'bu' ? pestanasBU('planilla') : ''}
     <div class="herramientas">
       ${navegacion}
       <span class="espacio"></span>
@@ -439,7 +441,12 @@ async function vistaRegistro(cat, cont) {
     const pastilla = v => v ? `<span class="pastilla ${claseEstado(v)}">${esc(textoEstado(v))}</span>` : '';
 
     const tarjeta = (n, t, extra = '') => `<div class="tarjeta resumen-vista">${extra}<div class="dato-grande">${n}</div><div class="dato-etiqueta">${t}</div></div>`;
-    hc.innerHTML = `
+    hc.innerHTML = cat === 'bu' ? `
+      <div class="herramientas vista-filtros">
+        <input class="entrada" id="vista-buscar" placeholder="Buscar miembro o rango…" style="max-width:280px" value="${esc(hoja.busqueda || '')}">
+        <span class="tenue" style="font-size:12.5px">Clic en un encabezado para ordenar · el resumen de la BU está en <a href="#/bu?ver=info">Información de la BU</a></span>
+      </div>
+      <div id="vista-tabla"></div>` : `
       <div class="rejilla resumen-hoja">
         ${tarjeta(hoja.filas.length, 'Miembros en la planilla')}
         ${tarjeta(formatoNum(suma), colTotal ? esc(colTotal.nombre) + ' (suma)' : 'Actividades (suma)')}

@@ -1520,3 +1520,47 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
   .usr-fila-detalle { padding-left: 18px; }
 }
 @media (max-width: 520px) { .pend-decl, .pend-campos { grid-template-columns: 1fr; } .pend-fecha { margin-left: 0; } }
+
+/* ===== Blackout Unit: información de la subdivisión (v117) ===== */
+.bu-pestanas { margin-bottom: 14px; }
+.bu-info-grid { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 14px; margin-bottom: 14px; }
+.bu-bloque { padding: 18px 20px; }
+.bu-sobre { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--texto-3); font-weight: 600; }
+.bu-miembros { display: flex; flex-direction: column; justify-content: center; border-left: 3px solid #7c3aed; }
+.bu-num-grande { font-size: 56px; font-weight: 800; line-height: 1; color: #fff; margin-top: 8px; text-shadow: 0 0 22px rgba(124, 58, 237, .45); }
+.bu-sub { color: var(--texto-2); font-size: 13px; margin-top: 4px; }
+.bu-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.bu-cats span { font-size: 12px; color: var(--texto-2); background: var(--superficie-2); border: 1px solid var(--borde); padding: 3px 9px; border-radius: 999px; }
+.bu-cats b { color: var(--texto); }
+.bu-tops-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.bu-tops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.bu-top h4 { margin: 0 0 12px; font-size: 14px; color: var(--texto); }
+.bu-top-quien { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bu-top-quien .link-perfil { color: var(--texto); text-decoration: none; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bu-top-quien .link-perfil strong { color: var(--texto-3); font-weight: 600; font-size: 12px; }
+.bu-top-quien small { font-size: 11.5px; color: var(--texto-3); }
+.bu-top-n { font-size: 18px; color: #fff; min-width: 28px; text-align: right; }
+.bu-barra { height: 5px; border-radius: 999px; background: var(--superficie-2); overflow: hidden; margin-top: 3px; min-width: 60px; }
+.bu-barra i { display: block; height: 100%; background: linear-gradient(90deg, #7c3aed, #a78bfa); border-radius: 999px; }
+.bu-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 16px; }
+.bu-stats > div { background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.bu-stats b { font-size: 24px; color: #fff; line-height: 1.1; }
+.bu-stats span { font-size: 12px; color: var(--texto-2); }
+.bu-stats .ok b, .bu-ok { color: var(--exito); }
+.bu-stats .mal b, .bu-mal { color: #f87171; }
+.bu-ultima { border: 1px solid var(--borde); border-left: 3px solid #7c3aed; border-radius: 10px; padding: 14px 16px; background: color-mix(in srgb, #7c3aed 6%, transparent); }
+.bu-ultima-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.bu-ultima-cab h3 { margin: 4px 0 0; font-size: 17px; }
+.bu-ultima-cab h3 small { color: var(--texto-3); font-weight: 400; font-size: 13px; }
+.bu-ultima-cuerpo { display: flex; gap: 18px; margin-top: 12px; align-items: flex-start; }
+.bu-ultima-gente { flex: 1; display: grid; gap: 8px; font-size: 13.5px; }
+.bu-ultima-gente > div > span { display: block; font-size: 11.5px; color: var(--texto-3); }
+.bu-ultima-res { display: flex; gap: 10px; }
+.bu-ultima-res > div { text-align: center; min-width: 84px; padding: 10px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borde); }
+.bu-ultima-res b { display: block; font-size: 26px; line-height: 1.1; }
+.bu-ultima-res span { font-size: 11.5px; color: var(--texto-2); }
+.bu-ultima-res .ok b { color: var(--exito); } .bu-ultima-res .mal b { color: #f87171; }
+.bu-h4 { margin: 18px 0 10px; font-size: 14px; }
+.bu-historial td small { font-size: 11.5px; }
+.bu-historial td .bu-barra { display: inline-block; width: 80px; vertical-align: middle; margin: 0 6px 0 0; }
+@media (max-width: 1000px) { .bu-info-grid, .bu-tops-grid { grid-template-columns: 1fr; } .bu-stats { grid-template-columns: 1fr 1fr; } .bu-ultima-cuerpo { flex-direction: column; } }

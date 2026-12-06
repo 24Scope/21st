@@ -170,6 +170,10 @@ function crearApiSupabase() {
     async listarActividades(limite = 200) {
       return ok(await sb.from('actividades').select('*').order('creado_en', { ascending: false }).limit(limite));
     },
+    // Todas las actividades vigentes de un tipo (por ejemplo, el historial de Try BU)
+    async listarActividadesTipo(tipo, limite = 1000) {
+      return ok(await sb.from('actividades').select('*').eq('tipo', tipo).eq('anulada', false).order('fecha', { ascending: false }).limit(limite));
+    },
     // Últimas actividades vigentes (no anuladas), las más recientes primero; con tipo, solo de ese tipo
     async ultimasActividades(limite = 3, tipo = null) {
       let q = sb.from('actividades').select('*').eq('anulada', false);
@@ -477,6 +481,7 @@ function crearApiDemo() {
 
     async listarTiposActividad() { return []; },
     async listarActividades() { return []; },
+    async listarActividadesTipo() { return []; },
     async ultimasActividades(limite = 3, tipo = null) {
       return (leer().actividades || []).filter(a => !a.anulada && (!tipo || a.tipo === tipo))
         .sort((a, b) => (tipo ? b.fecha.localeCompare(a.fecha) : 0) || b.creado_en.localeCompare(a.creado_en)).slice(0, limite);
