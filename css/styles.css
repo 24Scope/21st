@@ -1759,3 +1759,12 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .notif-fija .notif-ico { color: #4ade80; border-color: rgba(34, 197, 94, .45); background: rgba(34, 197, 94, .12); }
 .notif-fija .notif-txt small { color: #4ade80; }
 .notif-fija .notif-fija-txt { white-space: normal; font-weight: 600; line-height: 1.4; }
+
+/* ===== Puesta en marcha: herramientas que no se deben usar todavía, en rojo (v135) ===== */
+.menu-item.no-usar { position: relative; flex-wrap: wrap; row-gap: 1px; color: #fecaca; box-shadow: inset 0 0 0 1px rgba(239, 68, 68, .5);
+  background: linear-gradient(90deg, rgba(239, 68, 68, .14), rgba(239, 68, 68, .03)); }
+.menu-item.no-usar .menu-icono { color: #f87171; }
+.menu-item.no-usar:hover { color: #fff; background: linear-gradient(90deg, rgba(239, 68, 68, .24), rgba(239, 68, 68, .06)); }
+.menu-item.no-usar.activo { box-shadow: inset 3px 0 0 #ef4444, inset 0 0 0 1px rgba(239, 68, 68, .6); }
+.menu-no-usar { flex-basis: 100%; padding-left: 30px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #f87171; }
+.menu-item.no-usar + .menu-item, .menu-item + .menu-item.no-usar { margin-top: 3px; }
