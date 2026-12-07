@@ -346,7 +346,8 @@ function pintarMenu() {
   let html = '', grupo = null;
   for (const s of seccionesVisibles().filter(s => s.enMenu !== false)) {
     if (s.grupo !== grupo) { grupo = s.grupo; if (grupo) html += `<div class="menu-grupo">${esc(grupo)}</div>`; }
-    html += `<a class="menu-item" href="#/${s.id}" data-id="${s.id}"><span class="menu-icono">${iconoMenu(s.id, s.icono)}</span>${esc(s.titulo)}</a>`;
+    const hab = SECCIONES_HABILITADAS.includes(s.id);
+    html += `<a class="menu-item${hab ? ' habilitada' : ''}" href="#/${s.id}" data-id="${s.id}"${hab ? ' title="Ya se puede usar"' : ''}><span class="menu-icono">${iconoMenu(s.id, s.icono)}</span>${esc(s.titulo)}</a>`;
   }
   $('#menu').innerHTML = html;
 }

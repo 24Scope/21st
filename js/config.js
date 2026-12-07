@@ -182,6 +182,11 @@ const ESPECIALIDADES_CAP = { asalto: 'Asalto', apoyo: 'Apoyo', recon: 'Recon' };
 
 /* 7) SECCIONES DEL MENÚ Y RANGO WEB MÍNIMO PARA VERLAS Y USARLAS (la base controla lo mismo)
    Principal: élite o sargento en adelante (2). Oficialidad: subteniente en adelante (4). Comandancia: comandante en adelante (6). */
+// Puesta en marcha: herramientas que ya se pueden usar. Se remarcan en verde en el menú y la campanita muestra un aviso fijo.
+// Para sumar otra, agregar su id; para sacar el remarcado y el aviso, dejar la lista vacía: [].
+const SECCIONES_HABILITADAS = ['actividad', 'debrief', 'inactividad', 'nombres'];
+const AVISO_HABILITADAS = 'De momento, solo utilizar las herramientas que están remarcadas de verde.';
+
 const SECCIONES = [
   { id: 'inicio',       titulo: 'Inicio',                            icono: '▦', grupo: 'Principal',    rangoMinimo: 2 },
   // enMenu: false = no aparece en el menú lateral (se entra desde otra sección)

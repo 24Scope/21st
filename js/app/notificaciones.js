@@ -5,6 +5,10 @@
 const notif = { lista: [], vistasEn: null, abierta: false, sub: null, cargando: null };
 
 const nuevaNotif = n => notif.vistasEn && n.fecha > notif.vistasEn;
+// Aviso fijo (puesta en marcha): siempre arriba; cuenta como nuevo hasta que la cuenta abre la campanita una vez
+const hayAvisoFijo = () => SECCIONES_HABILITADAS.length > 0 && !!AVISO_HABILITADAS;
+const claveAvisoFijo = () => 'bd21_aviso_fijo_' + (estado.perfil?.id || '');
+const avisoFijoNuevo = () => hayAvisoFijo() && localStorage.getItem(claveAvisoFijo()) !== AVISO_HABILITADAS;
 async function cargarNotificaciones() {
   const anuncios = await api.listarAnuncios(20);
   anuncios.forEach(a => ANUNCIOS_VISTOS.set(a.id, a));
@@ -15,7 +19,7 @@ async function cargarNotificaciones() {
   if (notif.abierta) pintarPanelNotif();
 }
 function pintarContadorNotif() {
-  const n = notif.lista.filter(nuevaNotif).length, b = $('#notif-n');
+  const n = notif.lista.filter(nuevaNotif).length + (avisoFijoNuevo() ? 1 : 0), b = $('#notif-n');
   if (!b) return;
   b.hidden = !n; b.textContent = n > 9 ? '9+' : n;
   $('#btn-notif').setAttribute('aria-label', n ? `Notificaciones: ${n} nueva${n === 1 ? '' : 's'}` : 'Notificaciones');
@@ -31,8 +35,11 @@ function pintarPanelNotif() {
         <strong>${esc(n.titulo || 'Anuncio')}</strong>${n.texto ? `<span>${esc(n.texto)}</span>` : ''}
         <time>${haceCuanto(n.fecha)}</time></span>
     </button>`).join('');
+  const fijo = hayAvisoFijo() ? `<div class="notif-item notif-fija">
+      <span class="notif-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8V5h6v5.8l2.5 3.2h-11z"/><path d="M8 5h8"/></svg></span>
+      <span class="notif-txt"><small>Aviso fijo</small><strong class="notif-fija-txt">${esc(AVISO_HABILITADAS)}</strong></span></div>` : '';
   $('#notif-panel').innerHTML = `<div class="notif-cab"><strong>Notificaciones</strong></div>
-    <div class="notif-lista">${items || '<p class="vacio-chico">No tenés notificaciones.</p>'}</div>
+    <div class="notif-lista">${fijo}${items || '<p class="vacio-chico">No tenés notificaciones.</p>'}</div>
     <a class="notif-pie" href="#/anuncios">Ver todos los anuncios</a>`;
 }
 async function abrirNotif(abrir = !notif.abierta) {
@@ -42,6 +49,7 @@ async function abrirNotif(abrir = !notif.abierta) {
   if (!abrir) return;
   nuevasAlAbrir = new Set(notif.lista.filter(nuevaNotif).map(n => n.id));
   pintarPanelNotif();
+  if (avisoFijoNuevo()) { localStorage.setItem(claveAvisoFijo(), AVISO_HABILITADAS); pintarContadorNotif(); }
   if (nuevasAlAbrir.size) {
     try { notif.vistasEn = await api.marcarNotificacionesVistas() || new Date().toISOString(); estado.perfil.notif_vistas_en = notif.vistasEn; } catch {}
     pintarContadorNotif();
