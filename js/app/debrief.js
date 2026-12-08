@@ -12,6 +12,7 @@ const TIPOS_DEBRIEF = [
   { id: 'ent_esp', nombre: 'Capacitación élite',      titulo: r => `REGISTRO DE CAPACITACIÓN ${RAMAS_DEBRIEF[r].toUpperCase()}`, rama: true },
   { id: 'ent_bu',  nombre: 'Entrenamiento BU',        titulo: () => 'REGISTRO DE ENTRENAMIENTO BU' },
   { id: 'rol_pj',  nombre: 'Rol de PJ',               titulo: () => 'REGISTRO DE OPERATIVO' },
+  { id: 'mision',  nombre: 'Misión',                  titulo: () => 'REGISTRO DE MISIÓN' },
   { id: 'minirol', nombre: 'Minirol',                 titulo: () => 'REGISTRO DE MINIROL' },
   { id: 'try_bu',  nombre: 'Organización de Try BU',  titulo: () => 'REGISTRO DE TRY BU' },
   { id: 'try_esp', nombre: 'Try de especialización',  titulo: r => `REGISTRO DE TRY DE ESPECIALIZACIÓN ${RAMAS_DEBRIEF[r].toUpperCase()}`, rama: true },
