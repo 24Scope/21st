@@ -9,12 +9,23 @@ const nuevaNotif = n => notif.vistasEn && n.fecha > notif.vistasEn;
 const hayAvisoFijo = () => SECCIONES_HABILITADAS.length > 0 && !!AVISO_HABILITADAS;
 const claveAvisoFijo = () => 'bd21_aviso_fijo_' + (estado.perfil?.id || '');
 const avisoFijoNuevo = () => hayAvisoFijo() && localStorage.getItem(claveAvisoFijo()) !== AVISO_HABILITADAS;
+// Nombre de cada tipo de actividad en el aviso de "te colocó como realizador"
+const NOMBRE_ACT_NOTIF = { ent_21: 'Entrenamiento 21st', ent_esp: 'Capacitación élite', ent_bu: 'Entrenamiento BU', rol_pj: 'Rol de PJ',
+  minirol: 'Minirol', try_bu: 'Try BU', try_21: 'Try 21st', try_esp: 'Try de especialización' };
 async function cargarNotificaciones() {
-  const anuncios = await api.listarAnuncios(20);
+  const miId = estado.perfil?.miembro_id;
+  const [anuncios, acts] = await Promise.all([api.listarAnuncios(20),
+    miId ? api.actividadesCargadasConmigo(miId, estado.perfil.id).catch(() => []) : Promise.resolve([])]);
   anuncios.forEach(a => ANUNCIOS_VISTOS.set(a.id, a));
-  notif.lista = anuncios
+  const deAnuncios = anuncios
     .filter(a => a.autor_perfil !== estado.perfil?.id)   // los anuncios propios no se notifican
     .map(a => ({ id: 'anuncio-' + a.id, tipo: 'anuncio', fecha: a.creado_en, titulo: a.titulo, texto: a.bajada || '', anuncio: a.id }));
+  const deActs = acts.map(a => {
+    const quien = a.autor ? `${a.autor.grado || ''} ${a.autor.nombre}`.trim() : 'Alguien', [, m, d] = String(a.fecha).split('-');
+    return { id: 'act-' + a.id, tipo: 'actividad', fecha: a.creado_en, titulo: `${quien} te colocó como realizador`,
+      texto: `Cargó ${NOMBRE_ACT_NOTIF[a.tipo] || 'una actividad'} del ${d}/${m}${a.hora ? ' a las ' + String(a.hora).slice(0, 5) : ''}. Ya te cuenta a vos también: no la cargues de nuevo.` };
+  });
+  notif.lista = [...deAnuncios, ...deActs].sort((x, y) => (y.fecha > x.fecha) - (y.fecha < x.fecha));
   pintarContadorNotif();
   if (notif.abierta) pintarPanelNotif();
 }
@@ -29,9 +40,9 @@ function pintarContadorNotif() {
 let nuevasAlAbrir = new Set();
 function pintarPanelNotif() {
   const items = notif.lista.map(n => `
-    <button type="button" class="notif-item ${nuevasAlAbrir.has(n.id) ? 'nueva' : ''}" data-notif-anuncio="${n.anuncio}">
-      <span class="notif-ico" aria-hidden="true">${iconoMenu('anuncios_cmd')}</span>
-      <span class="notif-txt"><small>Nuevo anuncio${nuevasAlAbrir.has(n.id) ? ' <b>· Nuevo</b>' : ''}</small>
+    <button type="button" class="notif-item ${nuevasAlAbrir.has(n.id) ? 'nueva' : ''}" ${n.tipo === 'actividad' ? 'data-notif-act' : `data-notif-anuncio="${n.anuncio}"`}>
+      <span class="notif-ico" aria-hidden="true">${iconoMenu(n.tipo === 'actividad' ? 'actividad' : 'anuncios_cmd')}</span>
+      <span class="notif-txt"><small>${n.tipo === 'actividad' ? 'Actividad cargada con vos' : 'Nuevo anuncio'}${nuevasAlAbrir.has(n.id) ? ' <b>· Nuevo</b>' : ''}</small>
         <strong>${esc(n.titulo || 'Anuncio')}</strong>${n.texto ? `<span>${esc(n.texto)}</span>` : ''}
         <time>${haceCuanto(n.fecha)}</time></span>
     </button>`).join('');
@@ -60,12 +71,16 @@ function iniciarNotificaciones() {
   if (!$('#notif')) return;
   notif.vistasEn = estado.perfil.notif_vistas_en || new Date().toISOString();
   cargarNotificaciones().catch(() => {});
-  if (!notif.sub && !MODO_DEMO) notif.sub = api.suscribir('anuncios', () => cargarNotificaciones().catch(() => {}));
+  if (!notif.sub && !MODO_DEMO) {
+    notif.sub = api.suscribir('anuncios', () => cargarNotificaciones().catch(() => {}));
+    notif.subAct = api.suscribir('actividades', () => cargarNotificaciones().catch(() => {}));
+  }
   if (MODO_DEMO && !notif.intervalo) notif.intervalo = setInterval(() => cargarNotificaciones().catch(() => {}), 15000);
 }
 
 document.addEventListener('click', ev => {
   if (ev.target.closest('#btn-notif')) return abrirNotif();
+  if (ev.target.closest('[data-notif-act]')) { abrirNotif(false); location.hash = '#/perfil'; return; }
   const it = ev.target.closest('[data-notif-anuncio]');
   if (it) {
     const a = ANUNCIOS_VISTOS.get(+it.dataset.notifAnuncio);

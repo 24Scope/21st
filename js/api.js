@@ -297,6 +297,16 @@ function crearApiSupabase() {
     async listarActividadesMiembro(miembroId) {
       return ok(await sb.from('actividades').select('*').contains('participantes', [miembroId]).order('fecha', { ascending: false }));
     },
+    // Actividades que cargó otra persona y en las que figura este miembro (para avisarle y que no la cargue de nuevo)
+    async actividadesCargadasConmigo(miembroId, perfilId, limite = 15) {
+      const acts = ok(await sb.from('actividades').select('id,tipo,fecha,hora,autor_perfil,autor_miembro,creado_en')
+        .contains('participantes', [miembroId]).neq('autor_perfil', perfilId).eq('anulada', false)
+        .order('creado_en', { ascending: false }).limit(limite));
+      const ids = [...new Set(acts.map(a => a.autor_miembro).filter(Boolean))];
+      const autores = ids.length ? ok(await sb.from('miembros').select('id,grado,nombre').in('id', ids)) : [];
+      const porId = new Map(autores.map(m => [m.id, m]));
+      return acts.map(a => ({ ...a, autor: porId.get(a.autor_miembro) || null }));
+    },
     async vincularMiembro(perfilId, miembroId) {
       ok(await sb.from('perfiles').update({ miembro_id: miembroId || null }).eq('id', perfilId));
     },
@@ -633,6 +643,7 @@ function crearApiDemo() {
     async borrarComentarioForo(cid) { const db = leer(); exigirAdmin(db); db.foroComentarios = (db.foroComentarios || []).filter(c => c.id !== cid); escribir(db); },
     async listarRegistrosMiembro(mid) { return leer().registros.filter(r => r.miembro_id == mid); },
     async listarActividadesMiembro() { return []; },
+    async actividadesCargadasConmigo() { return []; },
     async registrarActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async registrarTrys() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async anularActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
