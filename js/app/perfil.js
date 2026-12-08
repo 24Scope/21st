@@ -35,11 +35,13 @@ const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', '
 // Totales del resumen mensual: cada uno suma estas columnas en estos registros
 const TOTALES_PERFIL = [
   { titulo: 'Actividad total', destacado: true, color: 'var(--acento)', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
-  { titulo: 'Entrenamientos', color: '#c026d3', cols: { oficiales: ['ents_21', 'ents_esp', 'ents_bu'], suboficiales: ['ents_21', 'ents_esp', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
+  { titulo: 'Entrenamientos', color: '#c026d3', cols: { oficiales: ['ents_21', 'ents_bu'], suboficiales: ['ents_21', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
   { titulo: 'Roles de PJ', color: '#e879f9', cols: { oficiales: ['roles_pj'], suboficiales: ['roles_pj'], cabos: ['roles_pj'], soldados: ['roles_pj'] } },
   { titulo: 'Miniroles', color: '#facc15', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
   { titulo: 'Trys', color: '#94a3b8', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
-  { titulo: 'Capacitaciones', color: '#38bdf8', cols: { elites: ['n_cap'], bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] } },
+  { titulo: 'Capacitaciones', color: '#38bdf8', cols: { bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] },
+    // Una capacitación élite se anota a la vez en Cap. élite (oficiales/suboficiales) y en N° cap. (élites): se toma una sola vez
+    maximo: [{ oficiales: ['ents_esp'], suboficiales: ['ents_esp'] }, { elites: ['n_cap'] }] },
   { titulo: 'Blackout Unit', color: '#7c3aed', calc: { bu: 'total' } },
 ];
 // "2 años y 3 meses" desde el ingreso
@@ -264,6 +266,7 @@ async function vistaPerfil(cont) {
         if (t.calc?.[h.categoria]) total += numero(h.calc[t.calc[h.categoria]]);
         for (const c of t.cols?.[h.categoria] || []) total += numero(h.vals[c]);
       }
+      if (t.maximo) total += Math.max(...t.maximo.map(g => delMes.reduce((s, h) => s + (g[h.categoria] || []).reduce((x, c) => x + numero(h.vals[c]), 0), 0)));
       return `<div class="perfil-stat ${t.destacado ? 'destacado' : ''} ${total ? '' : 'cero'}" style="--c:${t.color}" ${t.ayuda ? `title="${esc(t.ayuda)}"` : ''}>
         <span class="perfil-stat-n">${formatoNum(total)}</span><span class="perfil-stat-t">${esc(t.titulo)}</span></div>`;
     }).join('');
