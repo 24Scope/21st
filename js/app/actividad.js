@@ -193,7 +193,9 @@ async function vistaActividad(cont) {
     const inf = uid => { if (!estadoInf.has(uid)) estadoInf.set(uid, { informe: '', link: '', obs: '' }); return estadoInf.get(uid); };
     const itemsInforme = () => { const p = individual() ? todosTry() : []; return p.length ? p : [{ uid: 'u' }]; };
     // Todo menos el minirol lleva informe generado por la web
-    const conInforme = () => !!f.tipo.value && f.tipo.value !== 'minirol';
+    const conInforme = () => !!f.tipo.value && f.tipo.value !== 'minirol' && !soloLinkHCEU();
+    // Con HCEU, entrenamientos y rol de PJ no llevan informe de la web: solo el link de Discord
+    const soloLinkHCEU = () => f.hceu.checked && ['ent_21', 'ent_esp', 'ent_bu', 'rol_pj'].includes(f.tipo.value);
     const esEntren = () => ['ent_21', 'ent_bu', 'ent_esp'].includes(f.tipo.value);
     const limpiaTxt = v => String(v || '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
     const faltaStaff = () => !limpiaTxt(f.staff.value) && !f.hceu.checked ? 'Poné el staff (o marcá HCEU).' : '';
@@ -270,7 +272,7 @@ async function vistaActividad(cont) {
         l.placeholder = l.readOnly ? 'Primero generá el informe' : 'https://discord.com/channels/…';
       });
       $('#titulo-link').textContent = items.length > 1 ? `Links de los informes en Discord (${items.length} trys, un informe por persona)` : 'Link del informe en Discord';
-      $('#nota-informe').textContent = !t ? '' : falta ? `Para generarlo: ${falta}`
+      $('#nota-informe').textContent = !t ? (soloLinkHCEU() ? 'Con HCEU no hace falta generar el informe: pegá el link del mensaje de Discord.' : '') : falta ? `Para generarlo: ${falta}`
         : items.some((x, i) => inf(x.uid).informe && !listos[i]) ? 'Cambiaste datos: generalo de nuevo y actualizá el mensaje de Discord.'
         : listos.some(Boolean) ? 'Pegá cada informe en Discord, copiá el enlace del mensaje y ponelo acá.' : '';
       if (!listos.some(Boolean)) $('#texto-informe').hidden = true;
@@ -395,7 +397,7 @@ async function vistaActividad(cont) {
       const tEsp = f.tipo.value === 'try_esp';
       $('#fila-try').hidden = !tEsp;
       $('#campo-staff').hidden = !f.tipo.value;
-      const conDatos = !!f.tipo.value && !conResultado() && f.tipo.value !== 'minirol';
+      const conDatos = !!f.tipo.value && !conResultado() && f.tipo.value !== 'minirol' && !soloLinkHCEU();
       $('#campos-informe').hidden = !conDatos;
       [f.lugar, f.duracion, f.consistio].forEach(x => { x.required = conDatos; });
       $('#campo-vip').hidden = !esEntren();
@@ -432,6 +434,7 @@ async function vistaActividad(cont) {
       pintarChips(); actualizar();
     };
     f.fecha.onchange = actualizar;
+    f.hceu.addEventListener('change', actualizar);
     actualizar();
     f.onsubmit = async ev => {
       ev.preventDefault();
@@ -457,7 +460,7 @@ async function vistaActividad(cont) {
         const nueva = await api.registrarActividad({ ...comun, link: links[0], acompanantes: elegidos(), especializacion: null,
           ayudantes: esTryBU() ? [...ayudantes] : [],
           resultados: esTryBU() ? { staff, hceu, pasaron: listaTry('pasaron').map(limpio), no_pasaron: listaTry('no_pasaron').map(limpio) }
-            : f.tipo.value === 'minirol' ? { staff, hceu }
+            : f.tipo.value === 'minirol' || soloLinkHCEU() ? { staff, hceu }
             : { staff, hceu, lugar: limpiaTxt(f.lugar.value), duracion: +f.duracion.value, consistio: f.consistio.value.trim(),
                 ...(esEntren() ? { vip: limpiaTxt(f.vip.value) } : {}) } });
         mias.unshift(nueva);
