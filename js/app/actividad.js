@@ -66,7 +66,7 @@ async function vistaActividad(cont) {
           <select name="tipo" hidden><option value=""></option>${tiposUsables.map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></div>
         <div class="campo"><span>Fecha</span>
           <div class="fecha-act">
-            <input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}" aria-label="Fecha">
+            <input name="fecha" value="${fechaISO(new Date())}">
           </div></div>
         <div class="fila-campos" id="fila-try" hidden>
           <label class="campo" id="campo-esp"><span>Especialización <small class="tenue" id="ayuda-esp"></small></span>
@@ -108,8 +108,8 @@ async function vistaActividad(cont) {
       </form>`;
 
     const f = $('#form-act');
-    // Fecha: clic en cualquier parte del campo abre el calendario
-    f.fecha.addEventListener('click', () => { try { f.fecha.showPicker(); } catch {} });
+    // Fecha: calendario propio, solo del 1 del mes actual hasta hoy (la base también lo controla)
+    { const h = new Date(); selectorFecha(f.fecha, { min: fechaISO(new Date(h.getFullYear(), h.getMonth(), 1)), max: fechaISO(h) }); }
     $('#tipos-act').onclick = ev => {
       const b = ev.target.closest('[data-tipo]'); if (!b || f.tipo.value === b.dataset.tipo) return;
       f.tipo.value = b.dataset.tipo;

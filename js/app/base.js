@@ -50,6 +50,61 @@ const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const fechaISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/* Selector de fecha propio de la web (reemplaza el calendario del navegador).
+   El valor queda en un input oculto en formato AAAA-MM-DD; al cambiar se dispara su "change". */
+function selectorFecha(input, { min, max } = {}) {
+  const caja = document.createElement('div');
+  caja.className = 'sel-fecha';
+  input.type = 'hidden';
+  input.after(caja);
+  caja.innerHTML = `<button type="button" class="sel-fecha-btn" aria-haspopup="dialog" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      <span class="sel-fecha-txt"></span><i aria-hidden="true">▾</i></button>
+    <div class="sel-fecha-pop" role="dialog" aria-label="Elegir fecha" hidden></div>`;
+  const btn = caja.firstElementChild, pop = caja.lastElementChild, txt = $('.sel-fecha-txt', caja);
+  const aFecha = iso => new Date(iso + 'T00:00:00');
+  let vista = aFecha(input.value || max || fechaISO(new Date()));
+  vista.setDate(1);
+  const mostrar = () => {
+    txt.textContent = input.value ? aFecha(input.value).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()) : 'Elegir fecha';
+  };
+  const mesISO = d => fechaISO(d).slice(0, 7);
+  const pintar = () => {
+    const a = vista.getFullYear(), m = vista.getMonth(), hoy = fechaISO(new Date());
+    const hueco = (new Date(a, m, 1).getDay() + 6) % 7, dias = new Date(a, m + 1, 0).getDate();
+    const puedeAnt = !min || mesISO(new Date(a, m, 0)) >= min.slice(0, 7), puedeSig = !max || mesISO(new Date(a, m + 1, 1)) <= max.slice(0, 7);
+    let celdas = '<span></span>'.repeat(hueco);
+    for (let d = 1; d <= dias; d++) {
+      const iso = `${a}-${pad(m + 1)}-${pad(d)}`, fuera = (min && iso < min) || (max && iso > max);
+      celdas += `<button type="button" data-dia="${iso}" ${fuera ? 'disabled' : ''} class="${iso === input.value ? 'elegido' : ''} ${iso === hoy ? 'hoy' : ''}">${d}</button>`;
+    }
+    pop.innerHTML = `<div class="sel-fecha-cab">
+        <button type="button" data-mes="-1" aria-label="Mes anterior" ${puedeAnt ? '' : 'disabled'}>‹</button>
+        <strong>${MESES[m]} ${a}</strong>
+        <button type="button" data-mes="1" aria-label="Mes siguiente" ${puedeSig ? '' : 'disabled'}>›</button></div>
+      <div class="sel-fecha-sem">${DIAS.map(d => `<span>${d.slice(0, 2)}</span>`).join('')}</div>
+      <div class="sel-fecha-dias">${celdas}</div>`;
+  };
+  const abrir = si => {
+    pop.hidden = !si; btn.setAttribute('aria-expanded', si);
+    if (si) { vista = aFecha(input.value || max || fechaISO(new Date())); vista.setDate(1); pintar(); }
+  };
+  btn.onclick = () => abrir(pop.hidden);
+  pop.onclick = ev => {
+    const mv = ev.target.closest('[data-mes]');
+    if (mv) { vista.setMonth(vista.getMonth() + +mv.dataset.mes); return pintar(); }
+    const d = ev.target.closest('[data-dia]'); if (!d || d.disabled) return;
+    input.value = d.dataset.dia; mostrar(); abrir(false); btn.focus();
+    input.dispatchEvent(new Event('change'));
+  };
+  const fuera = ev => { if (!pop.hidden && !caja.contains(ev.target)) abrir(false); };
+  document.addEventListener('pointerdown', fuera);
+  caja.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); abrir(false); btn.focus(); } });
+  estado.limpiezas.push(() => document.removeEventListener('pointerdown', fuera));
+  mostrar();
+  return { refrescar: mostrar };
+}
 const esAdmin = () => (estado.perfil?.rango ?? 0) >= RANGO_ADMIN;
 const miRango = () => estado.perfil?.rango ?? 0;
 const soyElite = () => !!ELITES[estado.miembro?.elite];

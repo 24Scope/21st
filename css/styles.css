@@ -1811,8 +1811,24 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 #perfil-totales .perfil-stat.destacado .perfil-stat-t { font-size: 13px; color: var(--texto); }
 @media (max-width: 900px) { .perfil-grupos { grid-template-columns: 1fr; } }
 
-/* Registrar actividad: fecha con calendario al hacer clic */
-.fecha-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.fecha-act input[type="date"] { flex: 0 1 220px; cursor: pointer; }
-.fecha-act input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; filter: invert(.8); opacity: .75; padding: 4px; border-radius: 6px; }
-.fecha-act input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; background: rgba(255, 255, 255, .08); }
+/* Selector de fecha propio */
+.sel-fecha { position: relative; display: inline-block; }
+.sel-fecha-btn { display: inline-flex; align-items: center; gap: 10px; min-width: 260px; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+  background: var(--superficie-2); border: 1px solid var(--borde); color: var(--texto); font: inherit; text-align: left; transition: border-color .15s; }
+.sel-fecha-btn:hover, .sel-fecha-btn[aria-expanded="true"] { border-color: var(--acento); }
+.sel-fecha-btn svg { width: 18px; height: 18px; color: var(--acento); flex: none; }
+.sel-fecha-btn .sel-fecha-txt { flex: 1; }
+.sel-fecha-btn i { font-style: normal; color: var(--texto-3); font-size: 11px; }
+.sel-fecha-pop { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 280px; padding: 12px; border-radius: 12px;
+  background: var(--superficie); border: 1px solid var(--borde); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
+.sel-fecha-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sel-fecha-cab strong { font-size: 14px; }
+.sel-fecha-cab button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); cursor: pointer; }
+.sel-fecha-cab button:disabled { opacity: .3; cursor: default; }
+.sel-fecha-sem, .sel-fecha-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+.sel-fecha-sem span { font-size: 11px; color: var(--texto-3); padding: 4px 0; }
+.sel-fecha-dias button { height: 32px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--texto); font: inherit; font-size: 13px; cursor: pointer; }
+.sel-fecha-dias button:hover:not(:disabled) { background: var(--superficie-2); border-color: var(--borde); }
+.sel-fecha-dias button.hoy { border-color: rgba(179, 86, 110, .55); }
+.sel-fecha-dias button.elegido { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+.sel-fecha-dias button:disabled { color: var(--texto-3); opacity: .35; cursor: default; }
