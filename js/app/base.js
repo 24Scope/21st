@@ -96,6 +96,7 @@ function selectorFecha(input, { min, max } = {}) {
     if (mv) { vista.setMonth(vista.getMonth() + +mv.dataset.mes); return pintar(); }
     const d = ev.target.closest('[data-dia]'); if (!d || d.disabled) return;
     input.value = d.dataset.dia; mostrar(); abrir(false); btn.focus();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change'));
   };
   const fuera = ev => { if (!pop.hidden && !caja.contains(ev.target)) abrir(false); };
@@ -103,7 +104,7 @@ function selectorFecha(input, { min, max } = {}) {
   caja.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !pop.hidden) { ev.stopPropagation(); abrir(false); btn.focus(); } });
   estado.limpiezas.push(() => document.removeEventListener('pointerdown', fuera));
   mostrar();
-  return { refrescar: mostrar };
+  return { refrescar: mostrar, abrir: () => abrir(true) };
 }
 const esAdmin = () => (estado.perfil?.rango ?? 0) >= RANGO_ADMIN;
 const miRango = () => estado.perfil?.rango ?? 0;

@@ -69,8 +69,9 @@ async function vistaInactividad(cont) {
           <small class="tenue" style="margin-top:4px">Mínimo: 1 semana.</small>
         </div>
         <div class="fila-campos">
-          <label class="campo"><span>Desde</span><input name="desde" type="date" required min="${sumarDias(hoy, -7)}" value="${hoy}"></label>
-          <label class="campo"><span>Hasta</span><input name="hasta" type="date" required min="${sumarDias(hoy, MIN_DIAS_INACTIVIDAD - 1)}" value="${sumarDias(hoy, MIN_DIAS_INACTIVIDAD - 1)}"></label>
+          <div class="campo"><span>Desde</span><div class="inact-desde">Hoy, ${esc(new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }))}</div>
+            <input type="hidden" name="desde" value="${hoy}"><input type="hidden" name="hasta" value="${sumarDias(hoy, MIN_DIAS_INACTIVIDAD - 1)}"></div>
+          <div class="campo"><span>Día de regreso <small class="tenue">(el día que volvés a estar activo)</small></span><input name="regreso" value="${sumarDias(hoy, MIN_DIAS_INACTIVIDAD)}"></div>
         </div>
         <label class="campo"><span>Motivo</span>
           <textarea name="motivo" required minlength="5" maxlength="1000" style="min-height:80px" placeholder="Contá brevemente por qué vas a estar inactivo…"></textarea></label>
@@ -113,14 +114,19 @@ async function vistaInactividad(cont) {
       $('#resumen-inact').innerHTML = `<strong>${esc(TIPOS_INACTIVIDAD[f.tipo.value].nombre)}</strong> del ${fechaAR(d)} al ${fechaAR(h)} · ${n} día${n === 1 ? '' : 's'}`;
     };
     const marcarChip = d => $$('.chip-duracion', f).forEach(b => b.classList.toggle('activo', +b.dataset.dias === d));
-    const aplicarDuracion = () => { if (dias && f.desde.value) f.hasta.value = sumarDias(f.desde.value, dias - 1); if (f.desde.value) f.hasta.min = sumarDias(f.desde.value, MIN_DIAS_INACTIVIDAD - 1); resumen(); };
+    // El regreso es el día siguiente al último día inactivo ("hasta")
+    const selRegreso = selectorFecha(f.regreso, { min: sumarDias(hoy, MIN_DIAS_INACTIVIDAD), max: sumarDias(hoy, MAX_DIAS_INACTIVIDAD) });
+    const aplicarDuracion = () => {
+      if (dias) { f.hasta.value = sumarDias(f.desde.value, dias - 1); f.regreso.value = sumarDias(f.hasta.value, 1); selRegreso.refrescar(); }
+      resumen();
+    };
     $('#chips-duracion').onclick = ev => {
       const b = ev.target.closest('[data-dias]'); if (!b) return;
       dias = +b.dataset.dias; marcarChip(dias);
-      if (dias) aplicarDuracion(); else { f.hasta.focus(); f.hasta.showPicker?.(); }
+      if (dias) aplicarDuracion(); else selRegreso.abrir();
     };
-    f.desde.onchange = aplicarDuracion;
-    f.hasta.onchange = () => {   // elegir la fecha a mano pasa a "Otra", salvo que coincida con una duración
+    f.regreso.onchange = () => {   // elegir la fecha a mano pasa a "Otra", salvo que coincida con una duración
+      f.hasta.value = sumarDias(f.regreso.value, -1);
       const n = diasEntre(f.desde.value, f.hasta.value);
       dias = DURACIONES_INACTIVIDAD.some(x => x.dias === n) ? n : 0; marcarChip(dias); resumen();
     };

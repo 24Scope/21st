@@ -1832,3 +1832,8 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .sel-fecha-dias button.hoy { border-color: rgba(179, 86, 110, .55); }
 .sel-fecha-dias button.elegido { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
 .sel-fecha-dias button:disabled { color: var(--texto-3); opacity: .35; cursor: default; }
+.inact-desde { padding: 10px 14px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borde); color: var(--texto-2); }
+.inact-desde::first-letter { text-transform: uppercase; }
+.sel-fecha-btn .sel-fecha-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila-campos .sel-fecha { display: block; }
+.fila-campos .sel-fecha-btn { width: 100%; min-width: 0; }

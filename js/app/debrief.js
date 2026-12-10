@@ -54,7 +54,7 @@ async function vistaDebrief(cont) {
           <select name="rama"><option value="">— Elegir —</option>${Object.entries(RAMAS_DEBRIEF).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="fila-campos">
           <label class="campo"><span>Lugar</span><input name="lugar" maxlength="80" autocomplete="off"></label>
-          <label class="campo"><span>Fecha</span><input name="fecha" type="date"></label>
+          <div class="campo"><span>Fecha</span><input name="fecha"></div>
         </div>
         <div class="campo"><span>Responsables <small class="tenue">(entrenadores o realizadores; van con tag de Discord)</small></span>
           <div class="deb-resp"><span id="deb-chips" class="deb-chips"></span>
@@ -77,7 +77,7 @@ async function vistaDebrief(cont) {
     </section></div>`;
 
   const f = $('#form-deb');
-  f.lugar.value = b.lugar || ''; f.fecha.value = b.fecha || fechaISO(new Date()); f.rama.value = b.rama || '';
+  f.lugar.value = b.lugar || ''; f.fecha.value = b.fecha || fechaISO(new Date()); selectorFecha(f.fecha, { max: fechaISO(new Date()) }); f.rama.value = b.rama || '';
   f.felic.value = b.felic || ''; f.obs.value = b.obs || ''; f.part.value = b.part || '';
   const guardar = () => { try { localStorage.setItem(CLAVE_DEBRIEF, JSON.stringify({ tipo, resp, rama: f.rama.value, lugar: f.lugar.value,
     fecha: f.fecha.value, felic: f.felic.value, obs: f.obs.value, part: f.part.value })); } catch {} };
