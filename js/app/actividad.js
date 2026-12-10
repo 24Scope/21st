@@ -67,8 +67,6 @@ async function vistaActividad(cont) {
         <div class="campo"><span>Fecha</span>
           <div class="fecha-act">
             <input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}" aria-label="Fecha">
-            <div class="fecha-rapida" id="fecha-rapida">${[['Hoy', 0], ['Ayer', -1], ['Anteayer', -2]].map(([t, d]) =>
-              `<button type="button" class="btn chico" data-dias="${d}">${t}</button>`).join('')}</div>
           </div></div>
         <div class="fila-campos" id="fila-try" hidden>
           <label class="campo" id="campo-esp"><span>Especialización <small class="tenue" id="ayuda-esp"></small></span>
@@ -110,17 +108,8 @@ async function vistaActividad(cont) {
       </form>`;
 
     const f = $('#form-act');
-    // Fecha: clic en cualquier parte del campo abre el calendario, y botones rápidos para hoy, ayer y anteayer
-    const marcarFechaRapida = () => $$('#fecha-rapida [data-dias]').forEach(b => {
-      const d = new Date(); d.setDate(d.getDate() + +b.dataset.dias); b.classList.toggle('activo', fechaISO(d) === f.fecha.value); });
+    // Fecha: clic en cualquier parte del campo abre el calendario
     f.fecha.addEventListener('click', () => { try { f.fecha.showPicker(); } catch {} });
-    f.fecha.addEventListener('change', marcarFechaRapida);
-    $('#fecha-rapida').onclick = ev => {
-      const b = ev.target.closest('[data-dias]'); if (!b) return;
-      const d = new Date(); d.setDate(d.getDate() + +b.dataset.dias);
-      f.fecha.value = fechaISO(d); marcarFechaRapida(); actualizar();
-    };
-    marcarFechaRapida();
     $('#tipos-act').onclick = ev => {
       const b = ev.target.closest('[data-tipo]'); if (!b || f.tipo.value === b.dataset.tipo) return;
       f.tipo.value = b.dataset.tipo;

@@ -1811,10 +1811,8 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 #perfil-totales .perfil-stat.destacado .perfil-stat-t { font-size: 13px; color: var(--texto); }
 @media (max-width: 900px) { .perfil-grupos { grid-template-columns: 1fr; } }
 
-/* Registrar actividad: fecha con calendario al hacer clic y botones rápidos */
+/* Registrar actividad: fecha con calendario al hacer clic */
 .fecha-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .fecha-act input[type="date"] { flex: 0 1 220px; cursor: pointer; }
 .fecha-act input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; filter: invert(.8); opacity: .75; padding: 4px; border-radius: 6px; }
 .fecha-act input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; background: rgba(255, 255, 255, .08); }
-.fecha-rapida { display: flex; gap: 6px; }
-.fecha-rapida .btn.activo { border-color: var(--acento); color: #fff; background: rgba(179, 86, 110, .22); }
