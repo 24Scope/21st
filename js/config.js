@@ -54,7 +54,7 @@ const ELITES = {
 /* NOMBRES ICÓNICOS disponibles (desplegable). Cada uno lo puede tener un solo miembro. */
 const ICONICOS = [
   'Bacara', 'Blackout', 'Keller', 'Jet', 'Levet', 'Ki Adi Mundi', 'Yarael Poof', 'Mark', 'Pluto',
-  'Etal', 'RaceTrack', 'Mustang', 'Spark', 'Ridge', 'Finn', 'Contrail', 'Sixseed', 'Stance', 'Mace Windu',
+  'Etal', 'RaceTrack', 'Mustang', 'Spark', 'Ridge', 'Finn', 'Contrail', 'Sixseed', 'Stance', 'Mace Windu', 'Niner', 'Trigger',
 ];
 
 /* Categorías de los MIEMBROS (en este orden se listan).
@@ -211,5 +211,6 @@ const SECCIONES = [
   { id: 'inactividades', titulo: 'Inactividades',                    icono: '☾', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'oficiales',    titulo: 'Actividad Oficiales y Comandantes', icono: '★', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'revision',     titulo: 'Revisión de actividad',             icono: '◎', grupo: 'Comandancia',  rangoMinimo: 6 },
+  { id: 'logs',         titulo: 'Logs',                              icono: '☷', grupo: 'Comandancia',  rangoMinimo: 6 },
   { id: 'usuarios',     titulo: 'Usuarios y rangos',                 icono: '⚙', grupo: 'Comandancia',  rangoMinimo: 8 },
 ];

@@ -200,6 +200,7 @@ async function vistaRevision(cont) {
     const [acts, inacs, revs, ajs] = await Promise.all([api.listarActividadesEntre(desde, hasta, true), api.listarInactividadesEntre(desde, hasta),
       api.listarRevisados(periodo.anio, periodo.mes).catch(() => []), api.ajustesPlanilla(periodo.anio, periodo.mes).catch(() => [])]);
     actividades = acts; inactividades = inacs; revisados = new Set(revs.map(r => r.miembro_id)); ajustes = ajs;
+    miembros = todosMiembros.map(m => miembroEnFecha(m, historialRangos, desde));
     const ids = miembros.filter(m => CATS_REVISION.some(g => entraEnGrupoRev(g, m))).map(m => m.id);
     const total = vigentes().length, conAlguno = ids.filter(id => totalDe(id) > 0).length, rev = ids.filter(id => revisados.has(id)).length;
     $('#rev-resumen').textContent = `${total} actividad${total === 1 ? '' : 'es'} cargadas en ${txtPeriodo()} · ${conAlguno} de ${ids.length} con al menos una · ${rev} revisado${rev === 1 ? '' : 's'}`;
@@ -216,8 +217,10 @@ async function vistaRevision(cont) {
     } catch (e) { fallo(e); }
   }
 
-  [miembros, tipos] = await Promise.all([api.listarMiembros(), api.listarTiposActividad()]);
-  miembros = miembros.filter(m => m.activo);
+  let todosMiembros, historialRangos;
+  [todosMiembros, tipos, historialRangos] = await Promise.all([api.listarMiembros(), api.listarTiposActividad(), api.listarHistorialRangos().catch(() => [])]);
+  todosMiembros = todosMiembros.filter(m => m.activo);
+  miembros = todosMiembros;
 
   $$('[data-anio]', cont).forEach(b => b.onclick = () => { periodo = { anio: periodo.anio + +b.dataset.anio, mes: periodo.mes }; actSel = null; cargar().catch(fallo); });
   $('#rev-meses').onclick = ev => { const b = ev.target.closest('.mes'); if (!b) return; periodo = { anio: periodo.anio, mes: +b.dataset.mes }; actSel = null; cargar().catch(fallo); };

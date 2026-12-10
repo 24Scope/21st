@@ -32,17 +32,29 @@ document.addEventListener('pointerover', ev => {
 });
 // Lo único que cuenta como actividad en el total de Revisión de actividad (las trys de 21st y de especialización no)
 const TIPOS_QUE_COMPUTAN = ['try_bu', 'ent_bu', 'ent_21', 'ent_esp', 'rol_pj', 'minirol'];   // igual que en la función anular_actividad de la base
-// Totales del resumen mensual: cada uno suma estas columnas en estos registros
-const TOTALES_PERFIL = [
-  { titulo: 'Actividad total', destacado: true, color: 'var(--acento)', ayuda: 'Act. total de Oficiales y Comandantes / Suboficiales', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
-  { titulo: 'Entrenamientos', color: '#c026d3', cols: { oficiales: ['ents_21', 'ents_bu'], suboficiales: ['ents_21', 'ents_bu'], cabos: ['ents'], soldados: ['ents'] } },
-  { titulo: 'Roles de PJ', color: '#e879f9', cols: { oficiales: ['roles_pj'], suboficiales: ['roles_pj'], cabos: ['roles_pj'], soldados: ['roles_pj'] } },
-  { titulo: 'Miniroles', color: '#facc15', cols: { oficiales: ['minirol'], suboficiales: ['minirol'] } },
-  { titulo: 'Trys', color: '#94a3b8', cols: { oficiales: ['try_bu', 'try_esp', 'try_21'], suboficiales: ['try_esp', 'try_21'] } },
-  { titulo: 'Capacitaciones', color: '#38bdf8', cols: { bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] },
-    // Una capacitación élite se anota a la vez en Cap. élite (oficiales/suboficiales) y en N° cap. (élites): se toma una sola vez
-    maximo: [{ oficiales: ['ents_esp'], suboficiales: ['ents_esp'] }, { elites: ['n_cap'] }] },
-  { titulo: 'Blackout Unit', color: '#7c3aed', calc: { bu: 'total' } },
+// Resumen mensual del perfil, en tres grupos. Cada número suma estas columnas de las planillas del mes.
+// "maximo": la misma actividad se anota en dos planillas (Oficiales/Suboficiales y Élites); se cuenta una sola vez.
+const OFI_SUB = cols => ({ oficiales: cols, suboficiales: cols });
+const GRUPOS_PERFIL = [
+  { titulo: 'Actividad del mes', ayuda: 'La actividad total suma entrenamientos, capacitaciones, roles de PJ, miniroles y organización de Try BU.', items: [
+    { titulo: 'Actividad total', destacado: true, color: 'var(--acento)', calc: { oficiales: 'act_total', suboficiales: 'act_total' } },
+    { titulo: 'Entrenamientos', color: '#c026d3', cols: { ...OFI_SUB(['ents_21', 'ents_bu']), cabos: ['ents'], soldados: ['ents'] } },
+    { titulo: 'Capacitaciones', color: '#38bdf8', cols: { bu: ['cap_ent', 'cap_part'], cabos: ['caps'], soldados: ['caps'] },
+      maximo: [OFI_SUB(['ents_esp']), { elites: ['n_cap'] }] },
+    { titulo: 'Roles de PJ', color: '#e879f9', cols: { ...OFI_SUB(['roles_pj']), cabos: ['roles_pj'], soldados: ['roles_pj'] } },
+    { titulo: 'Miniroles', color: '#facc15', cols: OFI_SUB(['minirol']) },
+    { titulo: 'Org. Try BU', color: '#7c3aed', cols: { oficiales: ['try_bu'] }, si: x => x.cats.has('oficiales') },
+  ] },
+  { titulo: 'Trys', ayuda: 'No suman a la actividad total.', items: [
+    { titulo: 'Trys de la legión', color: '#94a3b8', cols: OFI_SUB(['try_21']) },
+    { titulo: 'Trys de especialización', color: '#38bdf8', maximo: [OFI_SUB(['try_esp']), { elites: ['n_trys'] }], si: x => x.elite },
+  ] },
+  { titulo: 'Blackout Unit', ayuda: 'Planilla de la BU: misiones, entrenamientos BU y trys BU.', si: x => x.bu, items: [
+    { titulo: 'Total BU', destacado: true, color: '#7c3aed', calc: { bu: 'total' } },
+    { titulo: 'Misiones', color: '#facc15', cols: { bu: ['misiones'] } },
+    { titulo: 'Entrenamientos BU', color: '#a78bfa', cols: { bu: ['ent_bu_ent', 'ent_bu_part'] } },
+    { titulo: 'Trys BU', color: '#94a3b8', cols: { bu: ['try_org', 'try_ayuda'] } },
+  ] },
 ];
 // "2 años y 3 meses" desde el ingreso
 function antiguedad(desde) {
@@ -207,7 +219,7 @@ async function vistaPerfil(cont) {
           <button class="btn chico" id="btn-mes-actual">Mes actual</button>
         </div>
       </header>
-      <div class="perfil-totales" id="perfil-totales"></div>
+      <div class="perfil-grupos" id="perfil-totales"></div>
     </section>
 
     <section class="tarjeta perfil-bloque">
@@ -260,16 +272,22 @@ async function vistaPerfil(cont) {
     const delMes = [...hojas.values()].filter(h => h.anio === sel.anio && h.mes === sel.mes);
 
     // Totales
-    $('#perfil-totales').innerHTML = TOTALES_PERFIL.map(t => {
+    const ctx = { cats: new Set(delMes.map(h => h.categoria)), elite: !!ELITES[m.elite] || delMes.some(h => h.categoria === 'elites'),
+      bu: delMes.some(h => h.categoria === 'bu') || (sel.anio === new Date().getFullYear() && sel.mes === new Date().getMonth() + 1 && idsBU.has(m.id)) };
+    const totalDe = t => {
       let total = 0;
       for (const h of delMes) {
         if (t.calc?.[h.categoria]) total += numero(h.calc[t.calc[h.categoria]]);
         for (const c of t.cols?.[h.categoria] || []) total += numero(h.vals[c]);
       }
       if (t.maximo) total += Math.max(...t.maximo.map(g => delMes.reduce((s, h) => s + (g[h.categoria] || []).reduce((x, c) => x + numero(h.vals[c]), 0), 0)));
-      return `<div class="perfil-stat ${t.destacado ? 'destacado' : ''} ${total ? '' : 'cero'}" style="--c:${t.color}" ${t.ayuda ? `title="${esc(t.ayuda)}"` : ''}>
-        <span class="perfil-stat-n">${formatoNum(total)}</span><span class="perfil-stat-t">${esc(t.titulo)}</span></div>`;
-    }).join('');
+      return total;
+    };
+    $('#perfil-totales').innerHTML = GRUPOS_PERFIL.filter(g => !g.si || g.si(ctx)).map(g => `
+      <div class="perfil-grupo"><div class="perfil-grupo-cab"><h4>${esc(g.titulo)}</h4><small>${esc(g.ayuda)}</small></div>
+        <div class="perfil-totales">${g.items.filter(t => !t.si || t.si(ctx)).map(t => { const total = totalDe(t);
+          return `<div class="perfil-stat ${t.destacado ? 'destacado' : ''} ${total ? '' : 'cero'}" style="--c:${t.color}">
+            <span class="perfil-stat-n">${formatoNum(total)}</span><span class="perfil-stat-t">${esc(t.titulo)}</span></div>`; }).join('')}</div></div>`).join('');
 
     // Requisito del mes (Oficiales / Suboficiales)
     const principal = delMes.find(h => h.calc?.requisitos);

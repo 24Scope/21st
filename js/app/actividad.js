@@ -6,6 +6,9 @@ const CATS_FORMULARIO = ['comandantes', 'oficiales', 'suboficiales'];
 const TIPOS_SIN_ACOMP = ['try_21', 'try_esp'];
 // Trys en las que se anota quiénes ingresaron y quiénes no (con informe generado por la web)
 const TRYS_CON_RESULTADO = ['try_21', 'try_esp', 'try_bu'];
+// Dónde existe la opción "Con HCEU" y dónde viene marcada por defecto
+const TIPOS_CON_HCEU = ['ent_21', 'ent_esp', 'ent_bu', 'rol_pj', 'try_bu'];
+const TIPOS_HCEU_DEFECTO = ['ent_21', 'ent_esp', 'ent_bu', 'rol_pj'];
 // Staff guardado en la actividad: "HCEU y Flex"
 const staffDe = r => [r?.hceu ? 'HCEU' : '', r?.staff || ''].filter(Boolean).join(' y ');
 const textoResultado = lista => (lista || []).map(x => `${x.grado || x.numero || ''} ${x.nombre}${x.discord ? ` (DS: ${x.discord})` : ''}`.trim()).join(', ');
@@ -69,9 +72,9 @@ async function vistaActividad(cont) {
           <label class="campo" id="campo-esp"><span>Especialización <small class="tenue" id="ayuda-esp"></small></span>
             <select name="especializacion"><option value="">— Elegir —</option>${Object.entries(ESPECIALIZACIONES_TRY).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
         </div>
-        <div class="campo" id="campo-staff" hidden><span>Staff <small class="tenue">(obligatorio, salvo que marques HCEU)</small></span>
+        <div class="campo" id="campo-staff" hidden><span>Staff <small class="tenue" id="ayuda-staff">(obligatorio, salvo que marques HCEU)</small></span>
           <div class="staff-fila"><input name="staff" class="entrada" maxlength="120" placeholder="Nombre del staff" autocomplete="off" aria-label="Staff">
-            <label class="interruptor chico staff-hceu"><input type="checkbox" name="hceu"> Con HCEU</label></div></div>
+            <label class="interruptor chico staff-hceu" id="lbl-hceu"><input type="checkbox" name="hceu"> Con HCEU</label></div></div>
         <div id="campos-informe" hidden>
           <div class="fila-campos">
             <label class="campo"><span>Lugar</span><input name="lugar" maxlength="80" placeholder="Ej: Umbara" autocomplete="off"></label>
@@ -195,17 +198,17 @@ async function vistaActividad(cont) {
     // Todo menos el minirol lleva informe generado por la web
     const conInforme = () => !!f.tipo.value && f.tipo.value !== 'minirol' && !soloLinkHCEU();
     // Con HCEU, entrenamientos y rol de PJ no llevan informe de la web: solo el link de Discord
-    const soloLinkHCEU = () => f.hceu.checked && ['ent_21', 'ent_esp', 'ent_bu', 'rol_pj'].includes(f.tipo.value);
+    const soloLinkHCEU = () => f.hceu.checked && TIPOS_HCEU_DEFECTO.includes(f.tipo.value);
     const esEntren = () => ['ent_21', 'ent_bu', 'ent_esp'].includes(f.tipo.value);
     const limpiaTxt = v => String(v || '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
-    const faltaStaff = () => !limpiaTxt(f.staff.value) && !f.hceu.checked ? 'Poné el staff (o marcá HCEU).' : '';
+    const faltaStaff = () => !limpiaTxt(f.staff.value) && !f.hceu.checked ? (TIPOS_CON_HCEU.includes(f.tipo.value) ? 'Poné el staff (o marcá HCEU).' : 'Poné el staff.') : '';
     function faltaDatos() {
       if (conResultado() || f.tipo.value === 'minirol') return '';
       const dur = +f.duracion.value;
       return !limpiaTxt(f.lugar.value) ? 'Poné el lugar.' : !(Number.isInteger(dur) && dur >= 1 && dur <= 720) ? 'Poné cuánto duró (en minutos).'
         : !limpiaTxt(f.consistio.value) ? 'Poné en qué consistió.' : '';
     }
-    const faltaInforme = () => esTryEsp() && !f.especializacion.value ? 'Elegí la especialización.' : !f.fecha.value ? 'Poné la fecha.'
+    const faltaInforme = () => (esTryEsp() || eligeRamaCap()) && !f.especializacion.value ? 'Elegí la especialización.' : !f.fecha.value ? 'Poné la fecha.'
       : faltaStaff() || (conResultado() ? errorTry() : faltaDatos());
     // "HCEU y Flex on duty"
     function textoStaff(duty = 'on duty') {
@@ -229,7 +232,7 @@ async function vistaActividad(cont) {
             `**Consistió**: ${limpiaTxt(f.consistio.value)}`, `**Duración**:  ${dur}.`].join('\n');
         }
         // Entrenamiento 21st, Entrenamiento BU y Capacitación élite: mismo formato, cambia el título
-        const esp = ESPECIALIZACIONES_TRY[ESP_DE_ELITE[yo?.elite]];
+        const esp = ESPECIALIZACIONES_TRY[eligeRamaCap() ? f.especializacion.value : ESP_DE_ELITE[yo?.elite]];
         const titulo = f.tipo.value === 'ent_bu' ? '「Legión: 21st」 Entrenamiento BU'
           : f.tipo.value === 'ent_esp' ? `「Legión: 21st」 Capacitación ${esp || 'élite'}` : '「Legión: 21st」';
         const vip = limpiaTxt(f.vip.value);
@@ -257,7 +260,9 @@ async function vistaActividad(cont) {
       if (firma !== firmaLinks) {
         firmaLinks = firma;
         c.innerHTML = items.map(x => `<div class="link-informe" data-uid="${x.uid}"><span class="link-quien" hidden></span>
-          ${individual() ? `<input data-obs maxlength="500" class="entrada" placeholder="Observación o aclaración (opcional)" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}">` : ''}
+          ${individual() ? `<label class="link-sub"><span>Observación o aclaración <small class="tenue">(opcional · va al final del informe)</small></span>
+            <input data-obs maxlength="500" class="entrada" placeholder="Ej: Muy buena predisposición" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}"></label>
+            <span class="link-sub"><span>Link del informe en Discord <small class="tenue">(se habilita al generar el informe)</small></span></span>` : ''}
           <input type="url" data-link required class="mono" aria-label="Link del informe en Discord" value="${esc(inf(x.uid).link)}">
           <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button>
           <a class="btn primario" data-canal href="${canalInformes()}" target="_blank" rel="noopener" hidden>Ir al canal de Discord</a></div>`).join('');
@@ -271,7 +276,7 @@ async function vistaActividad(cont) {
         l.readOnly = t && !listos[i]; l.classList.toggle('bloqueado', l.readOnly);
         l.placeholder = l.readOnly ? 'Primero generá el informe' : 'https://discord.com/channels/…';
       });
-      $('#titulo-link').textContent = items.length > 1 ? `Links de los informes en Discord (${items.length} trys, un informe por persona)` : 'Link del informe en Discord';
+      $('#titulo-link').textContent = items.length > 1 ? `Informes de las trys (${items.length} trys, un informe por persona)` : individual() ? 'Informe de la try' : 'Link del informe en Discord';
       $('#nota-informe').textContent = !t ? (soloLinkHCEU() ? 'Con HCEU no hace falta generar el informe: pegá el link del mensaje de Discord.' : '') : falta ? `Para generarlo: ${falta}`
         : items.some((x, i) => inf(x.uid).informe && !listos[i]) ? 'Cambiaste datos: generalo de nuevo y actualizá el mensaje de Discord.'
         : listos.some(Boolean) ? 'Pegá cada informe en Discord, copiá el enlace del mensaje y ponelo acá.' : '';
@@ -321,7 +326,10 @@ async function vistaActividad(cont) {
     // Especialización de la try: por defecto la élite propia (ARC cuenta como Reconocimiento); los comandantes eligen cualquiera
     const miEsp = ESP_DE_ELITE[yo.elite] || '';
     const eligeLibre = yo.categoria === 'comandantes' || !miEsp;
-    const elegible = m => !esCapElite() || !!ELITES[m.elite];
+    const esCmd = m => m?.categoria === 'comandantes';
+    const elegible = m => !esCapElite() || !!ELITES[m.elite] || esCmd(m);
+    // Capacitación élite de un comandante: elige la rama (sin élite asignada no hay una por defecto)
+    const eligeRamaCap = () => esCapElite() && esCmd(yo);
     const buscar = $('#buscar-acomp'), resultados = $('#resultados-acomp');
     const textoBusqueda = m => `${m.grado} ${m.nombre} ${m.discord_id || ''} ${m.nombre_iconico || ''} ${m.elite || ''}`.toLowerCase();
 
@@ -394,21 +402,24 @@ async function vistaActividad(cont) {
       pintarAyudantes();
       $('#limite-acomp').textContent = esCapElite()
         ? `(opcional · hasta ${max} élites más)` : `(opcional · hasta ${max} persona${max === 1 ? '' : 's'} más)`;
-      const tEsp = f.tipo.value === 'try_esp';
-      $('#fila-try').hidden = !tEsp;
+      const tEsp = f.tipo.value === 'try_esp', rama = tEsp || eligeRamaCap();
+      $('#fila-try').hidden = !rama;
+      $('#lbl-hceu').hidden = !TIPOS_CON_HCEU.includes(f.tipo.value);
+      if (!TIPOS_CON_HCEU.includes(f.tipo.value)) f.hceu.checked = false;
+      $('#ayuda-staff').textContent = TIPOS_CON_HCEU.includes(f.tipo.value) ? '(obligatorio, salvo que marques HCEU)' : '(obligatorio)';
       $('#campo-staff').hidden = !f.tipo.value;
       const conDatos = !!f.tipo.value && !conResultado() && f.tipo.value !== 'minirol' && !soloLinkHCEU();
       $('#campos-informe').hidden = !conDatos;
       [f.lugar, f.duracion, f.consistio].forEach(x => { x.required = conDatos; });
       $('#campo-vip').hidden = !esEntren();
-      $('#campo-esp').hidden = !tEsp;
-      f.especializacion.required = tEsp;
+      $('#campo-esp').hidden = !rama;
+      f.especializacion.required = rama;
       f.especializacion.disabled = tEsp && !eligeLibre;
-      if (tEsp && !f.especializacion.value && miEsp) f.especializacion.value = miEsp;
+      if (rama && !f.especializacion.value && miEsp) f.especializacion.value = miEsp;
       $('#ayuda-esp').textContent = !tEsp ? '' : yo.categoria === 'comandantes' ? ''
         : miEsp ? '(solo la de tu élite)' : '';
       pintarInforme();
-      const yoNoElite = esCapElite() && !ELITES[yo.elite];
+      const yoNoElite = esCapElite() && !ELITES[yo.elite] && !esCmd(yo);
       $('#btn-enviar-act').disabled = yoNoElite;
       $('#aviso-act').innerHTML = yoNoElite ? 'Para registrar una Capacitación élite tenés que tener una élite asignada en el sistema.' : '';
       const t = tipoDe(f.tipo.value);
@@ -425,6 +436,8 @@ async function vistaActividad(cont) {
       $('#vista-previa').innerHTML = `<div class="dato-etiqueta" style="margin-bottom:4px">Se va a sumar en ${MESES[mes - 1]} ${anio}:</div><ul>${lineas.join('')}</ul>`;
     };
     f.tipo.onchange = () => {
+      // Con HCEU viene marcado en entrenamientos, capacitación y rol de PJ; en la Try BU arranca sin marcar
+      f.hceu.checked = TIPOS_HCEU_DEFECTO.includes(f.tipo.value);
       // Al cambiar de tipo se quitan los que ya no corresponden (no élites o por encima del máximo)
       const antes = seleccion.length;
       const quedan = seleccion.filter(id => elegible(porId.get(id))).slice(0, maxAcomp());

@@ -15,6 +15,7 @@ async function vistaCalendario(cont) {
           <h2 id="cal-titulo"></h2>
           <button class="btn chico" data-mov="1" aria-label="Mes siguiente">›</button>
           <button class="btn chico" id="cal-hoy" title="Volver a hoy">Hoy</button>
+          <a class="btn chico cal-reglas" href="#/reglamento" title="Reglas del calendario (Reglamento)">${iconoMenu('reglamento')} Reglas</a>
         </div>
         <div class="tarjeta cal-panel" id="cal-panel"></div>
         <div class="tarjeta cal-leyenda">
@@ -29,9 +30,11 @@ async function vistaCalendario(cont) {
   const porIdCal = new Map(miembrosCal.map(m => [m.id, m]));
   const candidatosCal = ordenarMiembros(miembrosCal.filter(m => m.activo));
   const nombreOrg = id => { const m = porIdCal.get(id); return m ? `${m.grado} ${m.nombre}` : '¿?'; };
-  // Editar o borrar: quien la cargó, quien la programa o un Comandante en adelante (la base lo vuelve a controlar)
-  const puedoEditarEv = e => editable && (estado.perfil.rango >= 6 || e.creado_por === estado.perfil.id
-    || (!!estado.perfil.miembro_id && (e.organizadores || []).includes(estado.perfil.miembro_id)));
+  // Editar o borrar: Capitán en adelante, cualquier evento; quien lo cargó, solo durante los primeros 5 minutos (la base lo vuelve a controlar)
+  const MINUTOS_EDITAR_EV = 5;
+  const minutosParaEditar = e => e.creado_por !== estado.perfil.id || !e.creado_en ? 0
+    : Math.max(0, MINUTOS_EDITAR_EV - (ahoraReal() - new Date(e.creado_en)) / 60000);
+  const puedoEditarEv = e => estado.perfil.rango >= 5 || esAdmin() || (editable && minutosParaEditar(e) > 0);
   let diaSel = fechaISO(new Date()), abierto = null;
   const resumirDesc = (t, n = 90) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 

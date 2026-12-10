@@ -1768,3 +1768,34 @@ tr.asc-en li a { overflow-wrap: anywhere; font-size: 12.5px; }
 .menu-item.no-usar.activo { box-shadow: inset 3px 0 0 #ef4444, inset 0 0 0 1px rgba(239, 68, 68, .6); }
 .menu-no-usar { flex-basis: 100%; padding-left: 30px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #f87171; }
 .menu-item.no-usar + .menu-item, .menu-item + .menu-item.no-usar { margin-top: 3px; }
+
+/* v140: try individual — observación y link con su propia etiqueta */
+.link-informe .link-sub { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--texto-2); }
+.link-informe .link-sub input { width: 100%; flex: none; }
+.link-informe .link-sub small { font-weight: 400; }
+#lbl-hceu[hidden] { display: none; }
+
+/* v140: resumen del mes del perfil en grupos */
+.perfil-grupos { display: flex; flex-direction: column; gap: 18px; }
+.perfil-grupo + .perfil-grupo { padding-top: 16px; border-top: 1px solid var(--borde); }
+.perfil-grupo-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.perfil-grupo-cab h4 { margin: 0; font-size: 14px; letter-spacing: .02em; }
+.perfil-grupo-cab small { color: var(--texto-3); font-size: 12.5px; }
+
+.cal-reglas { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.cal-reglas svg { width: 14px; height: 14px; }
+
+/* v140: miembros con cuenta en el panel */
+.verificado { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; vertical-align: -2px; border-radius: 50%;
+  background: #16a34a; color: #fff; box-shadow: 0 0 0 2px rgba(22, 163, 74, .25); }
+.verificado svg { width: 11px; height: 11px; }
+.sin-cuenta { margin-left: 6px; font-size: 10.5px; color: var(--texto-3); border: 1px dashed var(--borde); border-radius: 999px; padding: 1px 6px; vertical-align: 1px; white-space: nowrap; }
+
+/* v140: Logs */
+.logs-tarjeta .herramientas { margin: 14px 0; }
+.tabla-logs td { vertical-align: top; }
+.logs-fecha { white-space: nowrap; color: var(--texto-2); font-size: 12.5px; }
+.tabla-logs td.logs-detalle { color: var(--texto-2); font-size: 13px; line-height: 1.45; white-space: normal; min-width: 220px; }
+.tabla-logs { width: 100%; }
+.logs-pie { display: flex; justify-content: center; margin-top: 12px; }
+.logs-pie .btn[hidden] { display: none; }

@@ -348,8 +348,10 @@ async function vistaRegistro(cat, cont) {
     const k = hoja.clave;
     const rango = config.periodo ? [k.periodo, sumarDias(k.periodo, config.periodo.dias - 1)]
                                  : [`${k.anio}-${pad(k.mes)}-01`, fechaISO(new Date(k.anio, k.mes, 0))];
-    const [miembros, regs, avisos] = await Promise.all([api.listarPersonas(), api.listarRegistros(cat, k),
-      api.listarInactividadesEntre(...rango).catch(() => [])]);
+    const [personas, regs, avisos, historial] = await Promise.all([api.listarPersonas(), api.listarRegistros(cat, k),
+      api.listarInactividadesEntre(...rango).catch(() => []), api.listarHistorialRangos().catch(() => [])]);
+    // Cada uno con el rango y la categoría que tenía en ese mes (un ascenso o degradación rige desde el mes siguiente)
+    const miembros = personas.map(m => m.tropa ? m : miembroEnFecha(m, historial, rango[0]));
     if (JSON.stringify(k) !== JSON.stringify(hoja.clave)) return;   // se cambió de hoja mientras cargaba
     hoja.inact = new Map();
     for (const x of avisos.filter(inactividadCuenta)) {

@@ -76,7 +76,11 @@ const catVista = m => esEliteSinSGT(m) ? 'elites' : m.categoria;
 const CATS_VISTA = { ...Object.fromEntries(Object.entries(CATEGORIAS_MIEMBRO).filter(([k, c]) => !c.oculta).map(([k, c]) => [k, c.titulo])), elites: 'Élites' };
 
 async function vistaMiembros(cont) {
-  let [todos, idsBU] = await Promise.all([api.listarMiembros(), idsBUActual()]);
+  let [todos, idsBU, conCuenta] = await Promise.all([api.listarMiembros(), idsBUActual(), api.miembrosConCuenta().then(l => new Set(l)).catch(() => null)]);
+  // Tilde de verificado: el miembro ya tiene cuenta aprobada en el panel
+  const insigniaCuenta = m => !conCuenta ? '' : conCuenta.has(m.id)
+    ? '<span class="verificado" title="Verificado: ya tiene cuenta en el panel" aria-label="Verificado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'
+    : '<span class="sin-cuenta" title="Todavía no se registró en el panel">sin cuenta</span>';
   // Los dados de baja no figuran acá (siguen en las planillas del mes de la baja y anteriores)
   const deLaLista = lista => ordenarMiembros(lista.filter(m => m.activo && esDeLegion(m)));
   let miembros = deLaLista(todos);
@@ -110,7 +114,7 @@ async function vistaMiembros(cont) {
   function filaHTML(m) {
     return `<tr data-mid="${m.id}" data-rango="${esc(normRango(m.grado))}">
       <td>${esEliteSinSGT(m) ? '<span class="tenue">—</span>' : `<strong>${esc(m.grado) || '—'}</strong>`}</td>
-      <td><a class="link-perfil" href="#/perfil?id=${m.id}"><strong>${esc(m.nombre)}</strong></a>${m.notas ? ` <span class="nota" title="${esc(m.notas)}">ⓘ</span>` : ''}</td>
+      <td><a class="link-perfil" href="#/perfil?id=${m.id}"><strong>${esc(m.nombre)}</strong></a>${insigniaCuenta(m)}${m.notas ? ` <span class="nota" title="${esc(m.notas)}">ⓘ</span>` : ''}</td>
       <td>${esc(m.nombre_jedi) || '<span class="tenue">—</span>'}</td>
       <td>${tieneIconico(m) ? `<span class="etiqueta admin">${esc(m.nombre_iconico)}</span>` : '<span class="tenue">No</span>'}</td>
       <td>${esc(CATS_VISTA[catVista(m)] || tituloCat(m.categoria))}</td>
@@ -273,7 +277,10 @@ async function vistaMiembros(cont) {
       const f = $('#form-rango', c);
       const explicar = () => {
         const d = indiceRango(f.grado.value) - indiceRango(m.grado);
-        $('#rango-cambio', c).textContent = !d ? 'Es el rango que ya tiene.' : `${d > 0 ? 'Ascenso' : 'Descenso'}: ${m.grado} → ${f.grado.value}`;
+        const cat = categoriaDeRango(f.grado.value), sigMes = MESES[(new Date().getMonth() + 1) % 12];
+        $('#rango-cambio', c).textContent = !d ? 'Es el rango que ya tiene.' : `${d > 0 ? 'Ascenso' : 'Descenso'}: ${m.grado} → ${f.grado.value}.`
+          + (cat && cat !== m.categoria ? ` En las planillas sigue como ${m.grado} (${tituloCat(m.categoria)}) hasta fin de mes; desde ${sigMes} figura en ${tituloCat(cat)}.`
+             : ` En las planillas el nuevo rango rige desde ${sigMes}.`);
       };
       f.grado.onchange = explicar; explicar();
       $('[data-cancelar]', c).onclick = cerrarModal;

@@ -298,6 +298,14 @@ function crearApiSupabase() {
       return ok(await sb.from('actividades').select('*').contains('participantes', [miembroId]).order('fecha', { ascending: false }));
     },
     // Actividades que cargó otra persona y en las que figura este miembro (para avisarle y que no la cargue de nuevo)
+    // Cambios de rango: cada fila rige desde "desde" (el 1° del mes siguiente al cambio)
+    async listarHistorialRangos() { return ok(await sb.from('historial_rangos').select('*').order('desde')); },
+    async miembrosConCuenta() { return ok(await sb.rpc('miembros_con_cuenta')).map(Number); },
+    async listarLogs({ desde = null, limite = 300 } = {}) {
+      let q = sb.from('logs').select('*').order('creado_en', { ascending: false }).limit(limite);
+      if (desde) q = q.lt('creado_en', desde);
+      return ok(await q);
+    },
     async actividadesCargadasConmigo(miembroId, perfilId, limite = 15) {
       const acts = ok(await sb.from('actividades').select('id,tipo,fecha,hora,autor_perfil,autor_miembro,creado_en')
         .contains('participantes', [miembroId]).neq('autor_perfil', perfilId).eq('anulada', false)
@@ -644,6 +652,9 @@ function crearApiDemo() {
     async listarRegistrosMiembro(mid) { return leer().registros.filter(r => r.miembro_id == mid); },
     async listarActividadesMiembro() { return []; },
     async actividadesCargadasConmigo() { return []; },
+    async listarHistorialRangos() { return leer().historialRangos || []; },
+    async miembrosConCuenta() { return leer().usuarios.filter(u => u.miembro_id && (u.estado || 'aprobada') === 'aprobada').map(u => +u.miembro_id); },
+    async listarLogs() { return leer().logs || []; },
     async registrarActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async registrarTrys() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },
     async anularActividad() { throw new Error('El registro de actividades funciona solo con Supabase conectado.'); },

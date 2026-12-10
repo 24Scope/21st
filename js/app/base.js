@@ -25,6 +25,7 @@ const ICONOS_MENU = {
   miembros:     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 15.2c2 .6 3.2 2.2 3.7 4.8"/>',
   oficiales:    '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1-4.5-4.3 6.1-.8z"/>',
   revision:     '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/>',
+  logs:         '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>',
   usuarios:     '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
 };
 const iconoMenu = (id, simbolo) => ICONOS_MENU[id]
@@ -330,6 +331,12 @@ async function sincronizarReloj() {
   } catch {}
 }
 const ahoraReal = () => new Date(Date.now() + desfaseReloj);
+// Rango y categoría de un miembro en una fecha: un cambio de rango rige desde el mes siguiente (historial_rangos)
+function miembroEnFecha(m, historial, fechaISO) {
+  let h = null;
+  for (const x of historial) if (x.miembro_id === m.id && x.desde <= fechaISO && (!h || x.desde > h.desde)) h = x;
+  return h && (h.categoria !== m.categoria || h.grado !== m.grado) ? { ...m, categoria: h.categoria, grado: h.grado || m.grado } : m;
+}
 function iniciarReloj() {
   const el = $('#reloj-arg'); if (!el || relojArg) return;
   const fmt = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -384,7 +391,7 @@ function navegar() {
   zona.replaceChildren(cont);
   zona.scrollTop = 0;
 
-  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, inactividades: vistaInactividadesCmd, ascensos: vistaAscensos, revision: vistaRevision, nombres: vistaNombres, escalafon: vistaEscalafon, anuncios: vistaAnuncios, debrief: vistaDebrief, anuncios_cmd: vistaAnunciosCmd };
+  const vistas = { inicio: vistaInicio, actividad: vistaActividad, perfil: vistaPerfil, reglamento: vistaReglamento, calendario: vistaCalendario, miembros: vistaMiembros, usuarios: vistaUsuarios, foro: vistaForo, inactividad: vistaInactividad, inactividades: vistaInactividadesCmd, ascensos: vistaAscensos, revision: vistaRevision, nombres: vistaNombres, escalafon: vistaEscalafon, anuncios: vistaAnuncios, debrief: vistaDebrief, anuncios_cmd: vistaAnunciosCmd, logs: vistaLogs };
   const vista = CATEGORIAS[sec.id] ? () => vistaRegistro(sec.id, cont) : vistas[sec.id];
   Promise.resolve(vista(cont)).catch(e => {
     if (!cont.isConnected) return;   // era una página que ya se dejó: su error no importa
