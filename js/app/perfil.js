@@ -39,17 +39,17 @@ const OFI_SUB = cols => ({ oficiales: cols, suboficiales: cols });
 const CON_BU = (x, n) => x.bu || n > 0;
 const GRUPOS_PERFIL = [
   { id: 'actividad', titulo: 'Actividad del mes', ayuda: 'Como realizador. Esto es lo que suma a la actividad total.', total: 'Actividad total', items: [
-    { titulo: 'Entrenamientos 21', color: '#c026d3', cols: { ...OFI_SUB(['ents_21']), cabos: ['ents'], soldados: ['ents'] } },
+    { titulo: 'Entrenamientos 21st', color: '#c026d3', cols: { ...OFI_SUB(['ents_21']), cabos: ['ents'], soldados: ['ents'] } },
     { titulo: 'Capacitaciones', color: '#38bdf8', cols: { bu: ['cap_ent'], cabos: ['caps'], soldados: ['caps'] },
       maximo: [OFI_SUB(['ents_esp']), { elites: ['n_cap'] }] },
     { titulo: 'Roles de PJ', color: '#e879f9', cols: { ...OFI_SUB(['roles_pj']), cabos: ['roles_pj'], soldados: ['roles_pj'] } },
     { titulo: 'Miniroles', color: '#facc15', cols: OFI_SUB(['minirol']) },
-    { titulo: 'Org. Try BU', color: '#7c3aed', maximo: [{ oficiales: ['try_bu'] }, { bu: ['try_org'] }], si: (x, n) => x.cats.has('oficiales') || CON_BU(x, n) },
+    { titulo: 'Organización Try BU', color: '#7c3aed', maximo: [{ oficiales: ['try_bu'] }, { bu: ['try_org'] }], si: (x, n) => x.cats.has('oficiales') || CON_BU(x, n) },
     { titulo: 'Entrenamientos BU', color: '#a78bfa', maximo: [OFI_SUB(['ents_bu']), { bu: ['ent_bu_ent'] }], si: (x, n) => x.cats.has('oficiales') || x.cats.has('suboficiales') || CON_BU(x, n) },
   ] },
   { id: 'extra', titulo: 'Actividad extra', ayuda: 'No suma a la actividad total.', items: [
     { titulo: 'Trys de la legión', color: '#94a3b8', cols: OFI_SUB(['try_21']) },
-    { titulo: 'Trys de especialización', color: '#38bdf8', maximo: [OFI_SUB(['try_esp']), { elites: ['n_trys'] }], si: (x, n) => x.elite || n > 0 },
+    { titulo: 'Trys de especialización', color: '#38bdf8', maximo: [OFI_SUB(['try_esp']), { elites: ['n_trys'] }], si: (x, n) => x.elite || x.cmd || n > 0 },
     { titulo: 'Misiones', color: '#facc15', cols: { bu: ['misiones'], elites: ['misiones'] }, si: (x, n) => x.bu || x.elite || n > 0 },
     { titulo: 'Participación en ent. BU', color: '#a78bfa', cols: { bu: ['ent_bu_part'] }, si: CON_BU },
     { titulo: 'Ayudas en Try BU', color: '#7c3aed', cols: { bu: ['try_ayuda'] }, si: CON_BU },
@@ -271,7 +271,7 @@ async function vistaPerfil(cont) {
     const delMes = [...hojas.values()].filter(h => h.anio === sel.anio && h.mes === sel.mes);
 
     // Totales
-    const ctx = { cats: new Set(delMes.map(h => h.categoria)), elite: !!ELITES[m.elite] || delMes.some(h => h.categoria === 'elites'),
+    const ctx = { cats: new Set(delMes.map(h => h.categoria)), cmd: m.categoria === 'comandantes', elite: !!ELITES[m.elite] || delMes.some(h => h.categoria === 'elites'),
       bu: delMes.some(h => h.categoria === 'bu') || (sel.anio === new Date().getFullYear() && sel.mes === new Date().getMonth() + 1 && idsBU.has(m.id)) };
     const totalDe = t => {
       let total = 0;
