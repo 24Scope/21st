@@ -64,10 +64,12 @@ async function vistaActividad(cont) {
           <div class="tipos-act" id="tipos-act" role="radiogroup" aria-label="Tipo de actividad">${tiposUsables.map(t =>
             `<button type="button" role="radio" aria-checked="false" data-tipo="${esc(t.id)}" style="--c:${COLOR_TIPO_ACT[t.id] || 'var(--acento)'}"><i></i>${esc(t.nombre)}</button>`).join('')}</div>
           <select name="tipo" hidden><option value=""></option>${tiposUsables.map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('')}</select></div>
-        <div class="fila-campos">
-          <label class="campo"><span>Fecha</span><input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}"></label>
-          <label class="campo"><span>Hora</span><input name="hora" type="time" value="${pad(new Date().getHours())}:${pad(new Date().getMinutes())}"></label>
-        </div>
+        <div class="campo"><span>Fecha</span>
+          <div class="fecha-act">
+            <input name="fecha" type="date" required max="${fechaISO(new Date())}" value="${fechaISO(new Date())}" aria-label="Fecha">
+            <div class="fecha-rapida" id="fecha-rapida">${[['Hoy', 0], ['Ayer', -1], ['Anteayer', -2]].map(([t, d]) =>
+              `<button type="button" class="btn chico" data-dias="${d}">${t}</button>`).join('')}</div>
+          </div></div>
         <div class="fila-campos" id="fila-try" hidden>
           <label class="campo" id="campo-esp"><span>Especialización <small class="tenue" id="ayuda-esp"></small></span>
             <select name="especializacion"><option value="">— Elegir —</option>${Object.entries(ESPECIALIZACIONES_TRY).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
@@ -108,6 +110,17 @@ async function vistaActividad(cont) {
       </form>`;
 
     const f = $('#form-act');
+    // Fecha: clic en cualquier parte del campo abre el calendario, y botones rápidos para hoy, ayer y anteayer
+    const marcarFechaRapida = () => $$('#fecha-rapida [data-dias]').forEach(b => {
+      const d = new Date(); d.setDate(d.getDate() + +b.dataset.dias); b.classList.toggle('activo', fechaISO(d) === f.fecha.value); });
+    f.fecha.addEventListener('click', () => { try { f.fecha.showPicker(); } catch {} });
+    f.fecha.addEventListener('change', marcarFechaRapida);
+    $('#fecha-rapida').onclick = ev => {
+      const b = ev.target.closest('[data-dias]'); if (!b) return;
+      const d = new Date(); d.setDate(d.getDate() + +b.dataset.dias);
+      f.fecha.value = fechaISO(d); marcarFechaRapida(); actualizar();
+    };
+    marcarFechaRapida();
     $('#tipos-act').onclick = ev => {
       const b = ev.target.closest('[data-tipo]'); if (!b || f.tipo.value === b.dataset.tipo) return;
       f.tipo.value = b.dataset.tipo;
@@ -256,12 +269,12 @@ async function vistaActividad(cont) {
     let firmaLinks = '', vecesPintadas = 1;
     function pintarInforme() {
       const t = conInforme(), falta = t ? faltaInforme() : '', items = itemsInforme(), c = $('#links-informe');
-      const firma = `${t}|${items.map(x => x.uid)}`;
+      const firma = `${t}|${individual()}|${items.map(x => x.uid)}`;
       if (firma !== firmaLinks) {
         firmaLinks = firma;
         c.innerHTML = items.map(x => `<div class="link-informe" data-uid="${x.uid}"><span class="link-quien" hidden></span>
           ${individual() ? `<label class="link-sub"><span>Observación o aclaración <small class="tenue">(opcional · va al final del informe)</small></span>
-            <input data-obs maxlength="500" class="entrada" placeholder="Ej: Muy buena predisposición" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}"></label>
+            <input data-obs maxlength="500" class="entrada" placeholder="Ej: 1 strike / Sin strikes" aria-label="Observación o aclaración" value="${esc(inf(x.uid).obs)}"></label>
             <span class="link-sub"><span>Link del informe en Discord <small class="tenue">(se habilita al generar el informe)</small></span></span>` : ''}
           <input type="url" data-link required class="mono" aria-label="Link del informe en Discord" value="${esc(inf(x.uid).link)}">
           <button type="button" class="btn" data-generar ${t ? '' : 'hidden'}></button>
@@ -462,7 +475,7 @@ async function vistaActividad(cont) {
       const btn = $('#btn-enviar-act'); btn.disabled = true;
       try {
         if (f.tipo.value === 'try_esp' && !f.especializacion.value) { aviso('Elegí de qué especialización fue la try.', 'error'); return; }
-        const staff = limpiaTxt(f.staff.value), hceu = f.hceu.checked, comun = { tipo: f.tipo.value, fecha: f.fecha.value, hora: f.hora.value, notas: '' };
+        const staff = limpiaTxt(f.staff.value), hceu = f.hceu.checked, comun = { tipo: f.tipo.value, fecha: f.fecha.value, hora: `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`, notas: '' };
         if (individual()) {
           const nuevas = await api.registrarTrys({ ...comun, especializacion: esTryEsp() ? f.especializacion.value : null,
             items: items.map((x, i) => ({ link: links[i], notas: inf(x.uid).obs.trim(), resultados: { staff, hceu, pasaron: [], no_pasaron: [], [x.lista]: [limpio(x)] } })) });
