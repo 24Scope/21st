@@ -186,7 +186,7 @@ const ESPECIALIDADES_CAP = { asalto: 'Asalto', apoyo: 'Apoyo', recon: 'Recon' };
 // Para sumar otra, agregar su id; para sacar el remarcado y el aviso, dejar la lista vacía: [].
 const SECCIONES_HABILITADAS = ['actividad', 'debrief', 'inactividad', 'nombres'];
 // Las que todavía no se deben usar: en rojo con "No usar de momento"
-const SECCIONES_NO_USAR = ['ascensos', 'bu', 'calendario'];
+const SECCIONES_NO_USAR = ['ascensos', 'bu'];
 const AVISO_HABILITADAS = 'De momento, solo utilizar las herramientas que están remarcadas de verde. Las marcadas en rojo no se deben usar por ahora.';
 
 const SECCIONES = [
